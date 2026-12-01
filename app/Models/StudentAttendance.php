@@ -6,6 +6,7 @@ use Database\Factories\StudentAttendanceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StudentAttendance extends Model
 {
@@ -60,5 +61,11 @@ class StudentAttendance extends Model
     public function schoolYear(): BelongsTo
     {
         return $this->belongsTo(SchoolYear::class);
+    }
+
+    /** @return HasMany<AttendanceScan, $this> */
+    public function scans(): HasMany
+    {
+        return $this->hasMany(AttendanceScan::class);
     }
 }

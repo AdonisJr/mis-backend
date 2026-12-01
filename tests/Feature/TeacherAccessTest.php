@@ -47,8 +47,10 @@ class TeacherAccessTest extends TestCase
 
     private const PLACEHOLDERS = ['{id}', '{quarter}', '{activityId}', '{parentId}'];
 
+    private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
+
     // every api/mis route except the session ones and the teacher reads; a new route that teacher can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 161;
+    private const CHECKED_ROUTE_COUNT = 167;
 
     protected function setUp(): void
     {
@@ -84,7 +86,7 @@ class TeacherAccessTest extends TestCase
 
         foreach ($checkedRoutes as $route) {
             $this->withToken($teacherToken)
-                ->json($route->methods()[0], '/'.str_replace(self::PLACEHOLDERS, '1', $route->uri()))
+                ->json($route->methods()[0], '/'.str_replace('{notificationId}', self::NOTIFICATION_ID, str_replace(self::PLACEHOLDERS, '1', $route->uri())))
                 ->assertForbidden()
                 ->assertExactJson(self::FORBIDDEN_BODY);
         }

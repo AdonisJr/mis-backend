@@ -134,4 +134,10 @@ class User extends Authenticatable
     {
         return $this->hasMany(Section::class, 'adviser_id');
     }
+
+    /** @return HasMany<PushToken, $this> */
+    public function pushTokens(): HasMany
+    {
+        return $this->hasMany(PushToken::class);
+    }
 }

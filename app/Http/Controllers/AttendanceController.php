@@ -7,23 +7,31 @@ use App\Http\Requests\ListAttendanceRecordsRequest;
 use App\Http\Requests\ListTodayAttendanceRequest;
 use App\Http\Requests\RecordAttendanceScanRequest;
 use App\Http\Resources\AttendanceRecordResource;
+use App\Http\Resources\AttendanceScanResource;
 use App\Http\Resources\StudentAttendanceResource;
 use App\Http\Resources\StudentResource;
 use App\Http\Resources\TodayAttendanceRowResource;
+use App\Models\AttendanceScan;
 use App\Models\Student;
 use App\Models\StudentAttendance;
+use App\Notifications\AttendanceScanNotification;
 use App\Support\AttendanceScanRecorder;
 use App\Support\TodayAttendanceRoster;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class AttendanceController extends Controller
 {
     use SearchesPaginatedLists;
 
     public const STUDENT_NOT_FOUND_MESSAGE = 'Student not found';
+
+    public const DISPATCH_FAILED_LOG = 'Attendance notification dispatch failed';
 
     private const SEARCH_COLUMNS = ['students.lrn', 'students.first_name', 'students.middle_name', 'students.last_name'];
 
@@ -44,12 +52,35 @@ class AttendanceController extends Controller
             return response()->json(['message' => self::STUDENT_NOT_FOUND_MESSAGE], Response::HTTP_NOT_FOUND);
         }
 
-        $attendance = (new AttendanceScanRecorder($student, $request->findActiveSchoolYear()))->record();
+        $recorder = new AttendanceScanRecorder($student, $request->findActiveSchoolYear());
+        $attendance = $recorder->record();
+        $this->notifyRecipients($student, $recorder->findRecordedScan());
 
         return response()->json([
             'student' => StudentResource::make($student->load(StudentController::CURRENT_ENROLLMENT_RELATIONS)),
             'attendance' => StudentAttendanceResource::make($attendance),
         ]);
+    }
+
+    private function notifyRecipients(Student $student, ?AttendanceScan $scan): void
+    {
+        if (! $scan) {
+            return;
+        }
+
+        try {
+            Notification::send($student->findNotificationRecipients(), new AttendanceScanNotification($scan));
+        } catch (Throwable $exception) {
+            // the tap is already recorded and the device ignores the body; keep the frozen 200
+            Log::error(self::DISPATCH_FAILED_LOG, ['scan_id' => $scan->id, 'reason' => $exception->getMessage()]);
+        }
+    }
+
+    public function listScans(int $id): JsonResponse
+    {
+        $scans = StudentAttendance::findOrFail($id)->scans()->orderBy('scanned_at')->orderBy('id')->get();
+
+        return response()->json(['scans' => AttendanceScanResource::collection($scans)]);
     }
 
     public function listTodayAttendance(ListTodayAttendanceRequest $request): JsonResponse
