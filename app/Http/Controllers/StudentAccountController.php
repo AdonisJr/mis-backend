@@ -49,6 +49,7 @@ class StudentAccountController extends Controller
             $plainPassword = TemporaryPasswordGenerator::generate();
             $student->user->forceFill(['password' => $plainPassword, 'must_change_password' => true])->save();
             $student->user->tokens()->delete();
+            $student->user->pushTokens()->delete();
 
             return [$student, $plainPassword];
         }, self::TRANSACTION_ATTEMPTS);
@@ -65,6 +66,7 @@ class StudentAccountController extends Controller
             $student = $this->lockAccountUser($id);
             $student->user->forceFill(['is_active' => false])->save();
             $student->user->tokens()->delete();
+            $student->user->pushTokens()->delete();
 
             return $student;
         }, self::TRANSACTION_ATTEMPTS);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\StudentFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -87,6 +88,18 @@ class Student extends Model
             ->withTimestamps()
             ->orderBy('users.name')
             ->orderBy('users.id');
+    }
+
+    /** @return Collection<int, User> */
+    public function findNotificationRecipients(): Collection
+    {
+        $recipients = $this->parents()->where('users.is_active', true)->get();
+
+        if (! $this->user?->is_active) {
+            return $recipients;
+        }
+
+        return $recipients->push($this->user);
     }
 
     /** @return HasMany<Enrollment, $this> */

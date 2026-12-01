@@ -25,6 +25,7 @@ use App\Http\Controllers\JournalEntryController;
 use App\Http\Controllers\MobileAttendanceController;
 use App\Http\Controllers\MobileAuthController;
 use App\Http\Controllers\MobileGradeController;
+use App\Http\Controllers\MobileNotificationController;
 use App\Http\Controllers\ParentAccountController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentHoldController;
@@ -33,6 +34,7 @@ use App\Http\Controllers\PaymentPlanCopyController;
 use App\Http\Controllers\PostingSettingsController;
 use App\Http\Controllers\ProgramController;
 use App\Http\Controllers\PromissoryNoteController;
+use App\Http\Controllers\PushTokenController;
 use App\Http\Controllers\ReportCardController;
 use App\Http\Controllers\RfidController;
 use App\Http\Controllers\RoomController;
@@ -67,8 +69,13 @@ Route::prefix('mis')->group(function () {
             Route::get('/me', [MobileAuthController::class, 'fetchProfile']);
             Route::put('/password', [MobileAuthController::class, 'changePassword']);
             Route::post('/logout', [AuthController::class, 'logout']);
+            Route::delete('/push-tokens', [PushTokenController::class, 'unregisterPushToken']);
 
             Route::middleware('password.changed')->group(function () {
+                Route::post('/push-tokens', [PushTokenController::class, 'registerPushToken']);
+                Route::get('/notifications', [MobileNotificationController::class, 'listNotifications']);
+                Route::put('/notifications/read-all', [MobileNotificationController::class, 'markAllNotificationsRead']);
+                Route::put('/notifications/{notificationId}/read', [MobileNotificationController::class, 'markNotificationRead'])->whereUuid('notificationId');
                 Route::get('/grades', [MobileGradeController::class, 'showGrades']);
                 Route::get('/attendance', [MobileAttendanceController::class, 'showAttendance']);
                 Route::get('/children', [MobileAuthController::class, 'listChildren'])->middleware('role:'.Role::PARENT);
@@ -161,6 +168,7 @@ Route::prefix('mis')->group(function () {
         Route::delete('/students/rfid/{id}', [StudentController::class, 'deleteStudentRfid'])->whereNumber('id');
         Route::get('/attendance/today', [AttendanceController::class, 'listTodayAttendance']);
         Route::get('/attendance', [AttendanceController::class, 'listAttendanceRecords']);
+        Route::get('/attendance/{id}/scans', [AttendanceController::class, 'listScans'])->whereNumber('id');
         Route::get('/parents', [ParentAccountController::class, 'listParents']);
         Route::post('/parents', [ParentAccountController::class, 'createParent']);
         Route::put('/parents/{id}/password', [ParentAccountController::class, 'resetPassword'])->whereNumber('id');

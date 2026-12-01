@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\AttendanceController;
 use App\Http\Requests\RecordAttendanceScanRequest;
+use App\Models\AttendanceScan;
 use App\Models\SchoolYear;
 use App\Models\Student;
 use App\Models\StudentAttendance;
@@ -59,6 +60,7 @@ class AttendanceScanTest extends TestCase
 
         $this->assertSame(self::STUDENT_KEYS, array_keys($scanResponse->json('student')));
         $this->assertSame(self::ATTENDANCE_KEYS, array_keys($scanResponse->json('attendance')));
+        $this->assertSame(['student', 'attendance'], array_keys($scanResponse->json()));
         $this->assertSame($this->student->id, $scanResponse->json('student.id'));
         $this->assertSame(
             ['student_id' => $this->student->id, 'school_year_id' => $this->schoolYear->id, 'date' => self::MONDAY, 'time_in' => '07:00:00', 'time_out' => null, 'status' => StudentAttendance::STATUS_PRESENT],
@@ -148,7 +150,11 @@ class AttendanceScanTest extends TestCase
         $this->postScan(['rfid' => self::UID])->assertOk()->assertJsonPath('attendance.time_out', '07:01:00');
 
         $this->travelToManila(self::MONDAY.' 07:02:00');
-        $this->postScan(['rfid' => self::UID])->assertOk()->assertJsonPath('attendance.time_out', '07:02:00');
+        // the 07:00 tap is `in`, 07:01 is `out`, so the 07:02 tap is `in` again and leaves time_out alone
+        $this->postScan(['rfid' => self::UID])->assertOk()->assertJsonPath('attendance.time_out', '07:01:00');
+
+        $this->assertSame(3, AttendanceScan::count());
+        $this->assertSame(AttendanceScan::DIRECTION_IN, AttendanceScan::orderByDesc('id')->value('direction'));
     }
 
     public function test_scan_normalises_the_uid(): void
@@ -163,6 +169,7 @@ class AttendanceScanTest extends TestCase
             ->assertExactJson(['message' => AttendanceController::STUDENT_NOT_FOUND_MESSAGE]);
 
         $this->assertSame(0, StudentAttendance::count());
+        $this->assertSame(0, AttendanceScan::count());
     }
 
     public function test_no_active_school_year_returns_422_before_the_card_lookup(): void
@@ -177,6 +184,7 @@ class AttendanceScanTest extends TestCase
             ]);
 
         $this->assertSame(0, StudentAttendance::count());
+        $this->assertSame(0, AttendanceScan::count());
     }
 
     /**
@@ -188,6 +196,7 @@ class AttendanceScanTest extends TestCase
         $this->postScan($scanBody)->assertUnprocessable()->assertJsonValidationErrors(['rfid']);
 
         $this->assertSame(0, StudentAttendance::count());
+        $this->assertSame(0, AttendanceScan::count());
     }
 
     public function test_scan_is_throttled_to_60_requests_per_minute(): void

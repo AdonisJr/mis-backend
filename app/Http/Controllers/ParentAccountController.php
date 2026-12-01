@@ -70,6 +70,7 @@ class ParentAccountController extends Controller
             $plainPassword = TemporaryPasswordGenerator::generate();
             $parent->forceFill(['password' => $plainPassword, 'must_change_password' => true])->save();
             $parent->tokens()->delete();
+            $parent->pushTokens()->delete();
 
             return [$parent->load('children'), $plainPassword];
         }, self::TRANSACTION_ATTEMPTS);
@@ -86,6 +87,7 @@ class ParentAccountController extends Controller
             $parent = $this->lockParent($id);
             $parent->forceFill(['is_active' => false])->save();
             $parent->tokens()->delete();
+            $parent->pushTokens()->delete();
 
             return $parent->load('children');
         }, self::TRANSACTION_ATTEMPTS);

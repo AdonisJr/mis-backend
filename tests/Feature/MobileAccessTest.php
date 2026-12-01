@@ -19,8 +19,10 @@ class MobileAccessTest extends TestCase
 
     private const MOBILE_PREFIX = 'api/mis/mobile/';
 
-    // every api/mis route except the two public logins and the six mobile routes
-    private const CHECKED_ROUTE_COUNT = 174;
+    private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
+
+    // every api/mis route except the two public logins and the eleven mobile routes
+    private const CHECKED_ROUTE_COUNT = 175;
 
     private const MOBILE_ROUTES = [
         'GET api/mis/mobile/me',
@@ -29,9 +31,22 @@ class MobileAccessTest extends TestCase
         'GET api/mis/mobile/grades',
         'GET api/mis/mobile/attendance',
         'GET api/mis/mobile/children',
+        'POST api/mis/mobile/push-tokens',
+        'DELETE api/mis/mobile/push-tokens',
+        'GET api/mis/mobile/notifications',
+        'PUT api/mis/mobile/notifications/read-all',
+        'PUT api/mis/mobile/notifications/{notificationId}/read',
     ];
 
-    private const GATED_ROUTES = ['GET api/mis/mobile/grades', 'GET api/mis/mobile/attendance', 'GET api/mis/mobile/children'];
+    private const GATED_ROUTES = [
+        'GET api/mis/mobile/grades',
+        'GET api/mis/mobile/attendance',
+        'GET api/mis/mobile/children',
+        'POST api/mis/mobile/push-tokens',
+        'GET api/mis/mobile/notifications',
+        'PUT api/mis/mobile/notifications/read-all',
+        'PUT api/mis/mobile/notifications/{notificationId}/read',
+    ];
 
     protected function setUp(): void
     {
@@ -87,11 +102,11 @@ class MobileAccessTest extends TestCase
             $roleToken = $this->createTokenFor($staffUser);
 
             foreach ($mobileRoutes as $route) {
-                $this->withToken($roleToken)->json($route->methods()[0], '/'.$route->uri())->assertForbidden()->assertExactJson(self::FORBIDDEN_BODY);
+                $this->withToken($roleToken)->json($route->methods()[0], '/'.str_replace('{notificationId}', self::NOTIFICATION_ID, $route->uri()))->assertForbidden()->assertExactJson(self::FORBIDDEN_BODY);
             }
         }
 
-        $this->assertCount(6, $mobileRoutes);
+        $this->assertCount(11, $mobileRoutes);
     }
 
     public function test_role_less_user_gets_403_on_the_mobile_group_routes(): void
@@ -99,11 +114,11 @@ class MobileAccessTest extends TestCase
         $roleLessToken = $this->createRoleLessToken();
 
         foreach ($this->listMobileGroupRoutes() as $route) {
-            $this->withToken($roleLessToken)->json($route->methods()[0], '/'.$route->uri())->assertForbidden()->assertExactJson(self::FORBIDDEN_BODY);
+            $this->withToken($roleLessToken)->json($route->methods()[0], '/'.str_replace('{notificationId}', self::NOTIFICATION_ID, $route->uri()))->assertForbidden()->assertExactJson(self::FORBIDDEN_BODY);
         }
     }
 
-    public function test_only_the_six_mobile_routes_carry_the_mobile_roles_and_only_the_reads_the_gate(): void
+    public function test_only_the_mobile_routes_carry_the_mobile_roles_and_the_gate_matches_the_list(): void
     {
         $mobileRoutes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn (RoutingRoute $route) => collect($route->gatherMiddleware())->contains('role:'.implode(',', Role::MOBILE_ROLES)));

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\AttendanceScan;
 use App\Models\SchoolYear;
 use App\Models\Student;
 use App\Models\StudentAttendance;
@@ -21,6 +22,8 @@ class AttendanceScanRecorder
 
     private readonly CarbonImmutable $scannedAt;
 
+    private ?AttendanceScan $recordedScan = null;
+
     public function __construct(private readonly Student $student, private readonly SchoolYear $schoolYear)
     {
         // whole seconds, because the stored time columns carry none and the debounce compares against them
@@ -32,22 +35,41 @@ class AttendanceScanRecorder
         return DB::transaction(fn () => $this->recordWithinLock(), self::TRANSACTION_ATTEMPTS);
     }
 
+    public function findRecordedScan(): ?AttendanceScan
+    {
+        return $this->recordedScan;
+    }
+
     private function recordWithinLock(): StudentAttendance
     {
+        // a retried transaction must not keep the scan of the rolled-back attempt
+        $this->recordedScan = null;
+
         // the student row is the lock target, so two first taps of one card serialise and the second one is debounced
         Student::whereKey($this->student->id)->lockForUpdate()->first();
 
         $attendance = $this->student->attendances()->whereDate('date', $this->scannedAt->toDateString())->first();
 
         if (! $attendance) {
-            return $this->createTimeIn();
-        }
+            $attendance = $this->createTimeIn();
+            $this->logScan($attendance, AttendanceScan::DIRECTION_IN);
 
-        if ($this->isWithinDebounce($attendance)) {
             return $attendance;
         }
 
-        $attendance->update(['time_out' => $this->scannedAt->format(self::TIME_FORMAT)]);
+        $lastScan = $attendance->scans()->orderByDesc('scanned_at')->orderByDesc('id')->first();
+
+        if ($this->isWithinDebounce($attendance, $lastScan)) {
+            return $attendance;
+        }
+
+        $direction = $this->resolveNextDirection($attendance, $lastScan);
+
+        if ($direction === AttendanceScan::DIRECTION_OUT) {
+            $attendance->update(['time_out' => $this->scannedAt->format(self::TIME_FORMAT)]);
+        }
+
+        $this->logScan($attendance, $direction);
 
         return $attendance;
     }
@@ -65,11 +87,41 @@ class AttendanceScanRecorder
         return $attendance;
     }
 
-    private function isWithinDebounce(StudentAttendance $attendance): bool
+    private function isWithinDebounce(StudentAttendance $attendance, ?AttendanceScan $lastScan): bool
     {
-        $lastScan = CarbonImmutable::parse($attendance->date->toDateString().' '.($attendance->time_out ?? $attendance->time_in));
+        $lastScanTime = $this->resolveLastScanTime($attendance, $lastScan);
 
-        return $lastScan->diffInSeconds($this->scannedAt, true) < config('attendance.debounce_seconds');
+        return $lastScanTime->diffInSeconds($this->scannedAt, true) < config('attendance.debounce_seconds');
+    }
+
+    private function resolveLastScanTime(StudentAttendance $attendance, ?AttendanceScan $lastScan): CarbonImmutable
+    {
+        if ($lastScan) {
+            return $lastScan->scanned_at->toImmutable();
+        }
+
+        return CarbonImmutable::parse($attendance->date->toDateString().' '.($attendance->time_out ?? $attendance->time_in));
+    }
+
+    private function resolveNextDirection(StudentAttendance $attendance, ?AttendanceScan $lastScan): string
+    {
+        if ($lastScan) {
+            return $lastScan->resolveOppositeDirection();
+        }
+
+        // a day recorded before the scan log existed continues from its summary row
+        return $attendance->time_out === null ? AttendanceScan::DIRECTION_OUT : AttendanceScan::DIRECTION_IN;
+    }
+
+    private function logScan(StudentAttendance $attendance, string $direction): void
+    {
+        $this->recordedScan = $attendance->scans()->create([
+            'student_id' => $attendance->student_id,
+            'school_year_id' => $attendance->school_year_id,
+            'date' => $attendance->date->toDateString(),
+            'scanned_at' => $this->scannedAt,
+            'direction' => $direction,
+        ]);
     }
 
     private function resolveStatus(): string
