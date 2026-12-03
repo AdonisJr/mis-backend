@@ -55,6 +55,7 @@ class DatabaseSeeder extends Seeder
         $this->seedCashier();
         $this->seedPrograms();
         $this->seedDiscountTypes();
+        $this->call(SubjectSeeder::class);
     }
 
     private function seedRoles(): void
