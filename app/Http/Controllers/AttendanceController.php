@@ -54,11 +54,13 @@ class AttendanceController extends Controller
 
         $recorder = new AttendanceScanRecorder($student, $request->findActiveSchoolYear());
         $attendance = $recorder->record();
-        $this->notifyRecipients($student, $recorder->findRecordedScan());
+        $recordedScan = $recorder->findRecordedScan();
+        $this->notifyRecipients($student, $recordedScan);
 
         return response()->json([
             'student' => StudentResource::make($student->load(StudentController::CURRENT_ENROLLMENT_RELATIONS)),
             'attendance' => StudentAttendanceResource::make($attendance),
+            'scan' => $recordedScan ? AttendanceScanResource::make($recordedScan) : null,
         ]);
     }
 
@@ -71,7 +73,7 @@ class AttendanceController extends Controller
         try {
             Notification::send($student->findNotificationRecipients(), new AttendanceScanNotification($scan));
         } catch (Throwable $exception) {
-            // the tap is already recorded and the device ignores the body; keep the frozen 200
+            // the tap is already recorded and the device shows its result screen from this body; keep the 200
             Log::error(self::DISPATCH_FAILED_LOG, ['scan_id' => $scan->id, 'reason' => $exception->getMessage()]);
         }
     }

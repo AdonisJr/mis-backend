@@ -149,7 +149,7 @@ class AttendanceScanNotifyTest extends TestCase
         Log::shouldReceive('error')->once()->withArgs(fn (string $message, array $context) => $message === AttendanceController::DISPATCH_FAILED_LOG && $context['reason'] === 'queue down');
         $this->travelToManila(self::MONDAY.' 07:00:00');
 
-        $this->postScan(['rfid' => self::UID])->assertOk()->assertJsonStructure(['student', 'attendance']);
+        $this->postScan(['rfid' => self::UID])->assertOk()->assertJsonStructure(['student', 'attendance', 'scan'])->assertJsonPath('scan.direction', AttendanceScan::DIRECTION_IN);
 
         $this->assertSame(1, AttendanceScan::count());
     }
