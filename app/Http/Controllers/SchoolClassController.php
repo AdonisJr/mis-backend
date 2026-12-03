@@ -90,7 +90,7 @@ class SchoolClassController extends Controller
         return $schoolClass->load(self::RELATIONS);
     }
 
-    /** @param list<array{day: int, start_minutes: int, end_minutes: int, room_id: int|null}> $meetingRows */
+    /** @param list<array{day: int, start_minutes: int, end_minutes: int, room_id: int|null, teacher_id: int|null}> $meetingRows */
     private function rejectConflicts(SchoolClass $schoolClass, array $meetingRows): void
     {
         $conflictFinder = new ScheduleConflictFinder($schoolClass);
@@ -100,7 +100,7 @@ class SchoolClassController extends Controller
             $clashingMeeting = $conflictFinder->findConflict($meetingRow);
 
             if ($clashingMeeting) {
-                $conflictMessages["meetings.{$meetingIndex}"] = $conflictFinder->formatConflictMessage($clashingMeeting, $meetingRow['room_id']);
+                $conflictMessages["meetings.{$meetingIndex}"] = $conflictFinder->formatConflictMessage($clashingMeeting, $meetingRow);
             }
         }
 

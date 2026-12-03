@@ -32,7 +32,7 @@ class TimetableController extends Controller
     public function listTeacherTimetable(ListTimetableRequest $request, int $id): JsonResponse
     {
         User::findOrFail($id);
-        $meetings = $this->buildTimetableQuery($request)->where('classes.teacher_id', $id)->get();
+        $meetings = $this->buildTimetableQuery($request)->whereRaw(ClassMeeting::EFFECTIVE_TEACHER_SQL.' = ?', [$id])->get();
 
         return response()->json(['meetings' => TimetableMeetingResource::collection($meetings)]);
     }
@@ -56,7 +56,7 @@ class TimetableController extends Controller
             ->join('classes', 'classes.id', '=', 'class_meetings.class_id')
             ->where('classes.school_year_id', $request->validated('school_year_id'))
             ->when($request->filled('term_number'), fn (Builder $query) => $query->where(fn (Builder $termQuery) => $termQuery->whereNull('classes.term_number')->orWhere('classes.term_number', $termNumber)))
-            ->with('room', 'schoolClass.section', 'schoolClass.curriculumEntry.subject', 'schoolClass.teacher')
+            ->with('room', 'teacher', 'schoolClass.section', 'schoolClass.curriculumEntry.subject', 'schoolClass.teacher')
             ->orderBy('class_meetings.day')
             ->orderBy('class_meetings.start_minutes')
             ->orderBy('class_meetings.id');

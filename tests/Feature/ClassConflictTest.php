@@ -213,6 +213,75 @@ class ClassConflictTest extends TestCase
         ])->assertCreated();
     }
 
+    public function test_override_teacher_clash_with_their_own_class_is_a_teacher_conflict(): void
+    {
+        $this->createMathClassMeeting([self::MONDAY_EIGHT]);
+
+        $this->postClass([
+            'section_id' => $this->mabiniSection->id,
+            'curriculum_entry_id' => $this->englishEntry->id,
+            'teacher_id' => $this->englishTeacher->id,
+            'meetings' => [$this->buildMeeting(['teacher_id' => $this->mathTeacher->id])],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['meetings.0' => 'Teacher conflict: Rizal MATH7 meets on Monday 08:00-09:00.']);
+    }
+
+    public function test_stored_override_clashes_with_a_new_class_of_that_teacher(): void
+    {
+        $mathClass = $this->createMathClassMeeting([]);
+        $this->addOverrideMeeting($mathClass, $this->englishTeacher);
+
+        $this->postClass([
+            'section_id' => $this->mabiniSection->id,
+            'curriculum_entry_id' => $this->englishEntry->id,
+            'teacher_id' => $this->englishTeacher->id,
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['meetings.0' => 'Teacher conflict: Rizal MATH7 meets on Monday 08:00-09:00.']);
+    }
+
+    public function test_main_teacher_is_free_during_a_meeting_overridden_away(): void
+    {
+        $mathClass = $this->createMathClassMeeting([]);
+        $this->addOverrideMeeting($mathClass, $this->englishTeacher);
+
+        $this->postClass([
+            'section_id' => $this->mabiniSection->id,
+            'curriculum_entry_id' => $this->englishEntry->id,
+            'teacher_id' => $this->mathTeacher->id,
+        ])->assertCreated();
+    }
+
+    public function test_new_meeting_overridden_away_frees_the_main_teacher(): void
+    {
+        $this->createMathClassMeeting([self::MONDAY_EIGHT]);
+
+        $this->postClass([
+            'section_id' => $this->mabiniSection->id,
+            'curriculum_entry_id' => $this->englishEntry->id,
+            'teacher_id' => $this->mathTeacher->id,
+            'meetings' => [$this->buildMeeting(['teacher_id' => $this->englishTeacher->id])],
+        ])->assertCreated();
+    }
+
+    public function test_rejected_save_keeps_stored_overrides(): void
+    {
+        $thirdTeacher = $this->createTeacher();
+        $this->createMathClassMeeting([self::MONDAY_EIGHT]);
+        $englishClass = $this->createEnglishClassMeeting(self::TUESDAY_EIGHT);
+        $this->addOverrideMeeting($englishClass, $thirdTeacher);
+        $storedMeetings = fn () => $englishClass->meetings()->orderBy('day')->get();
+        $storedIds = $storedMeetings()->pluck('id')->all();
+
+        $this->putClass($englishClass->id, [
+            'teacher_id' => $this->englishTeacher->id,
+            'meetings' => [$this->buildMeeting(['day' => 2]), $this->buildMeeting(['teacher_id' => $this->mathTeacher->id])],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['meetings.1']);
+
+        $this->assertSame($storedIds, $storedMeetings()->pluck('id')->all());
+        $this->assertSame([$thirdTeacher->id, null], $storedMeetings()->pluck('teacher_id')->all());
+    }
+
     /**
      * @param  list<array<string, mixed>>  $meetingRows
      */

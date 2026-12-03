@@ -28,6 +28,8 @@ class ClassMeetingResource extends JsonResource
             'end_time' => ClassMeeting::formatMinutes($this->end_minutes),
             'room_id' => $this->room_id,
             'room' => $this->buildRoomSummary($this->room),
+            // the class-list relations leave the meeting teacher unloaded, so /my-classes meetings keep their six keys
+            $this->mergeWhen($this->resource->relationLoaded('teacher'), fn () => ['teacher_id' => $this->teacher_id, 'teacher' => $this->buildUserSummary($this->teacher)]),
         ];
     }
 }

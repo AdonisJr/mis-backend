@@ -11,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Subject;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\InteractsWithClasses;
 use Tests\TestCase;
@@ -200,6 +201,70 @@ class TimetableTest extends TestCase
         $this->assertSame($storedMeetingIds, array_column($timetableResponse->json('meetings'), 'id'));
         $this->assertSame(ClassMeeting::whereIn('id', $storedMeetingIds)->count(), count($storedMeetingIds));
         $this->assertNotContains($weekClass->id, $storedMeetingIds);
+    }
+
+    public function test_teacher_timetable_includes_meetings_where_the_teacher_is_the_override(): void
+    {
+        $overrideTeacher = $this->createTeacher();
+        $this->createOverriddenMathClass($overrideTeacher);
+
+        $response = $this->withToken($this->adminToken)->getJson($this->buildPeriodUrl(self::TEACHERS_URL.'/'.$overrideTeacher->id))
+            ->assertOk()
+            ->assertJsonCount(1, 'meetings')
+            ->assertJsonPath('meetings.0.day', 1)
+            ->assertJsonPath('meetings.0.teacher', ['id' => $overrideTeacher->id, 'name' => $overrideTeacher->name])
+            ->assertJsonPath('meetings.0.class.teacher.id', $this->mathTeacher->id);
+
+        $this->assertSame(self::TIMETABLE_MEETING_KEYS, array_keys($response->json('meetings.0')));
+    }
+
+    public function test_teacher_timetable_excludes_meetings_overridden_away(): void
+    {
+        $this->createOverriddenMathClass($this->createTeacher());
+
+        $this->withToken($this->adminToken)->getJson($this->buildPeriodUrl(self::TEACHERS_URL.'/'.$this->mathTeacher->id))
+            ->assertOk()
+            ->assertJsonCount(1, 'meetings')
+            ->assertJsonPath('meetings.0.day', 2)
+            ->assertJsonPath('meetings.0.teacher.id', $this->mathTeacher->id);
+    }
+
+    public function test_room_timetable_reports_the_effective_teacher(): void
+    {
+        $room = $this->createRoom(self::LAB_A);
+        $overrideTeacher = $this->createTeacher();
+        $schoolClass = $this->createOverriddenMathClass($overrideTeacher);
+        $schoolClass->meetings()->where('day', 1)->update(['room_id' => $room->id]);
+
+        $this->withToken($this->adminToken)->getJson($this->buildPeriodUrl(self::ROOMS_URL.'/'.$room->id))
+            ->assertOk()
+            ->assertJsonCount(1, 'meetings')
+            ->assertJsonPath('meetings.0.teacher.id', $overrideTeacher->id)
+            ->assertJsonPath('meetings.0.class.teacher.id', $this->mathTeacher->id);
+    }
+
+    public function test_section_timetable_meetings_carry_their_override(): void
+    {
+        $overrideTeacher = $this->createTeacher();
+        $this->createOverriddenMathClass($overrideTeacher);
+
+        $this->withToken($this->adminToken)->getJson($this->buildSectionTimetableUrl($this->rizalSection))
+            ->assertOk()
+            ->assertJsonPath('subjects.0.class.teacher_id', $this->mathTeacher->id)
+            ->assertJsonPath('subjects.0.class.meetings.0.teacher_id', $overrideTeacher->id)
+            ->assertJsonPath('subjects.0.class.meetings.1.teacher_id', null)
+            ->assertJsonPath('subjects.0.class.meetings.1.teacher', null);
+    }
+
+    private function createOverriddenMathClass(User $overrideTeacher): SchoolClass
+    {
+        $schoolClass = $this->createScheduledClass(
+            ['section_id' => $this->rizalSection->id, 'curriculum_entry_id' => $this->mathEntry->id, 'teacher_id' => $this->mathTeacher->id],
+            [self::TUESDAY_EIGHT],
+        );
+        $this->addOverrideMeeting($schoolClass, $overrideTeacher);
+
+        return $schoolClass;
     }
 
     private function createTeacherWeek(): void

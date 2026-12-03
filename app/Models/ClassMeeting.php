@@ -24,6 +24,9 @@ class ClassMeeting extends Model
 
     public const MINUTE_STEP = 5;
 
+    // the query must join classes; a null override means the class teacher teaches the meeting
+    public const EFFECTIVE_TEACHER_SQL = 'COALESCE(class_meetings.teacher_id, classes.teacher_id)';
+
     private const MINUTES_PER_HOUR = 60;
 
     /**
@@ -31,7 +34,7 @@ class ClassMeeting extends Model
      *
      * @var list<string>
      */
-    protected $fillable = ['day', 'start_minutes', 'end_minutes', 'room_id'];
+    protected $fillable = ['day', 'start_minutes', 'end_minutes', 'room_id', 'teacher_id'];
 
     /**
      * Get the attributes that should be cast.
@@ -45,6 +48,7 @@ class ClassMeeting extends Model
             'start_minutes' => 'integer',
             'end_minutes' => 'integer',
             'room_id' => 'integer',
+            'teacher_id' => 'integer',
         ];
     }
 
@@ -58,6 +62,22 @@ class ClassMeeting extends Model
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function teacher(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'teacher_id');
+    }
+
+    public function resolveEffectiveTeacherId(): int
+    {
+        return $this->teacher_id ?? $this->schoolClass->teacher_id;
+    }
+
+    public function resolveEffectiveTeacher(): ?User
+    {
+        return $this->teacher_id !== null ? $this->teacher : $this->schoolClass->teacher;
     }
 
     public static function convertToMinutes(string $time): int
