@@ -23,6 +23,10 @@ class AttendanceScanTest extends TestCase
 
     private const THROTTLE_LIMIT = 60;
 
+    private const SCAN_KEYS = ['id', 'date', 'scanned_at', 'direction'];
+
+    private const BODY_KEYS = ['student', 'attendance', 'scan'];
+
     private const UNIQUE_INDEX = 'student_attendances_student_date_unique';
 
     private SchoolYear $schoolYear;
@@ -60,13 +64,87 @@ class AttendanceScanTest extends TestCase
 
         $this->assertSame(self::STUDENT_KEYS, array_keys($scanResponse->json('student')));
         $this->assertSame(self::ATTENDANCE_KEYS, array_keys($scanResponse->json('attendance')));
-        $this->assertSame(['student', 'attendance'], array_keys($scanResponse->json()));
+        $this->assertSame(self::BODY_KEYS, array_keys($scanResponse->json()));
         $this->assertSame($this->student->id, $scanResponse->json('student.id'));
         $this->assertSame(
             ['student_id' => $this->student->id, 'school_year_id' => $this->schoolYear->id, 'date' => self::MONDAY, 'time_in' => '07:00:00', 'time_out' => null, 'status' => StudentAttendance::STATUS_PRESENT],
             Arr::only($scanResponse->json('attendance'), ['student_id', 'school_year_id', 'date', 'time_in', 'time_out', 'status']),
         );
         $this->assertSame(1, StudentAttendance::count());
+    }
+
+    public function test_first_tap_returns_the_in_scan(): void
+    {
+        $this->travelToManila(self::MONDAY.' 07:00:00');
+
+        $scanResponse = $this->postScan(['rfid' => self::UID])->assertOk();
+
+        $this->assertSame(self::SCAN_KEYS, array_keys($scanResponse->json('scan')));
+        $this->assertSame(AttendanceScan::DIRECTION_IN, $scanResponse->json('scan.direction'));
+        $this->assertSame(AttendanceScan::query()->value('id'), $scanResponse->json('scan.id'));
+        $this->assertSame('2030-09-02', $scanResponse->json('scan.date'));
+        $this->assertSame('2030-09-01T23:00:00.000000Z', $scanResponse->json('scan.scanned_at'));
+    }
+
+    public function test_out_tap_returns_the_out_scan(): void
+    {
+        $this->travelToManila(self::MONDAY.' 07:00:00');
+        $this->postScan(['rfid' => self::UID])->assertOk();
+        $this->travelToManila(self::MONDAY.' 16:00:00');
+
+        $scanResponse = $this->postScan(['rfid' => self::UID])->assertOk();
+
+        $this->assertSame(AttendanceScan::DIRECTION_OUT, $scanResponse->json('scan.direction'));
+        $this->assertSame(AttendanceScan::orderByDesc('id')->value('id'), $scanResponse->json('scan.id'));
+        $this->assertSame('2030-09-02T08:00:00.000000Z', $scanResponse->json('scan.scanned_at'));
+        $this->assertSame('16:00:00', $scanResponse->json('attendance.time_out'));
+    }
+
+    public function test_a_tap_after_an_out_returns_an_in_scan(): void
+    {
+        $this->travelToManila(self::MONDAY.' 07:00:00');
+        $this->postScan(['rfid' => self::UID])->assertOk();
+        $this->travelToManila(self::MONDAY.' 07:01:00');
+        $this->postScan(['rfid' => self::UID])->assertOk();
+        $this->travelToManila(self::MONDAY.' 07:02:00');
+
+        $scanResponse = $this->postScan(['rfid' => self::UID])->assertOk();
+
+        $this->assertSame(AttendanceScan::DIRECTION_IN, $scanResponse->json('scan.direction'));
+        $this->assertSame('07:01:00', $scanResponse->json('attendance.time_out'));
+    }
+
+    public function test_debounced_tap_returns_a_null_scan(): void
+    {
+        $this->travelToManila(self::MONDAY.' 07:00:00');
+        $this->postScan(['rfid' => self::UID])->assertOk();
+        $this->travelToManila(self::MONDAY.' 07:00:59');
+
+        $debouncedIn = $this->postScan(['rfid' => self::UID])->assertOk();
+
+        $this->assertSame(self::BODY_KEYS, array_keys($debouncedIn->json()));
+        $this->assertNull($debouncedIn->json('scan'));
+
+        $this->travelToManila(self::MONDAY.' 16:00:00');
+        $this->postScan(['rfid' => self::UID])->assertOk();
+        $this->travelToManila(self::MONDAY.' 16:00:59');
+
+        $debouncedOut = $this->postScan(['rfid' => self::UID])->assertOk();
+
+        $this->assertNull($debouncedOut->json('scan'));
+        $this->assertSame('16:00:00', $debouncedOut->json('attendance.time_out'));
+        $this->assertSame(2, AttendanceScan::count());
+    }
+
+    public function test_a_day_logged_before_the_scan_log_returns_an_out_scan(): void
+    {
+        $this->createAttendance($this->student, $this->schoolYear, self::MONDAY, ['time_in' => '07:00:00']);
+        $this->travelToManila(self::MONDAY.' 12:00:00');
+
+        $scanResponse = $this->postScan(['rfid' => self::UID])->assertOk();
+
+        $this->assertSame(AttendanceScan::DIRECTION_OUT, $scanResponse->json('scan.direction'));
+        $this->assertSame(AttendanceScan::query()->value('id'), $scanResponse->json('scan.id'));
     }
 
     public function test_scan_at_the_cut_off_second_is_present(): void
