@@ -30,6 +30,7 @@ class TimetableMeetingResource extends JsonResource
             'start_time' => ClassMeeting::formatMinutes($this->start_minutes),
             'end_time' => ClassMeeting::formatMinutes($this->end_minutes),
             'room' => $this->buildRoomSummary($this->room),
+            'teacher' => $this->buildUserSummary($this->resolveEffectiveTeacher()),
             'class' => [
                 'id' => $schoolClass->id,
                 'term_number' => $schoolClass->term_number,

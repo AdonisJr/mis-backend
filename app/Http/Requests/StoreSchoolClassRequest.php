@@ -107,6 +107,11 @@ class StoreSchoolClassRequest extends FormRequest
         return collect();
     }
 
+    protected function findStoredMeetingTeacherIds(): Collection
+    {
+        return collect();
+    }
+
     protected function rejectNonTeacher(Validator $validator): void
     {
         if ($validator->errors()->has('teacher_id')) {

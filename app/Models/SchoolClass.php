@@ -33,7 +33,7 @@ class SchoolClass extends Model
 
     public const QUARTER_NOT_SUBMITTED_MESSAGE = 'Only a submitted quarter can be reopened.';
 
-    public const RESOURCE_RELATIONS = ['section', 'curriculumEntry.subject', 'teacher', 'meetings.room'];
+    public const RESOURCE_RELATIONS = ['section', 'curriculumEntry.subject', 'teacher', 'meetings.room', 'meetings.teacher'];
 
     private const MINUTES_PER_HOUR = 60;
 

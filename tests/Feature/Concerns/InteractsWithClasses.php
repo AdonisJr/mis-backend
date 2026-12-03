@@ -21,7 +21,9 @@ trait InteractsWithClasses
 
     private const MEETING_KEYS = ['id', 'day', 'start_time', 'end_time', 'room_id', 'room'];
 
-    private const TIMETABLE_MEETING_KEYS = ['id', 'day', 'start_time', 'end_time', 'room', 'class'];
+    private const CLASS_MEETING_KEYS = ['id', 'day', 'start_time', 'end_time', 'room_id', 'room', 'teacher_id', 'teacher'];
+
+    private const TIMETABLE_MEETING_KEYS = ['id', 'day', 'start_time', 'end_time', 'room', 'teacher', 'class'];
 
     private const TIMETABLE_ROW_KEYS = ['curriculum_entry_id', 'sort_order', 'subject', 'class'];
 
@@ -92,6 +94,17 @@ trait InteractsWithClasses
         }
 
         return $schoolClass;
+    }
+
+    // Monday 08:00-09:00, the buildMeeting() default slot
+    private function addOverrideMeeting(SchoolClass $schoolClass, User $overrideTeacher): ClassMeeting
+    {
+        return ClassMeeting::factory()->overriddenBy($overrideTeacher)->create([
+            'class_id' => $schoolClass->id,
+            'day' => 1,
+            'start_minutes' => ClassMeeting::convertToMinutes('08:00'),
+            'end_minutes' => ClassMeeting::convertToMinutes('09:00'),
+        ]);
     }
 
     /**

@@ -64,6 +64,12 @@ class UpdateSchoolClassRequest extends StoreSchoolClassRequest
         return $this->findStoredClass()?->meetings->pluck('room_id')->filter() ?? collect();
     }
 
+    protected function findStoredMeetingTeacherIds(): Collection
+    {
+        // an unchanged override is kept even if that teacher was later deactivated
+        return $this->findStoredClass()?->meetings->pluck('teacher_id')->filter() ?? collect();
+    }
+
     private function rejectLockedKeys(Validator $validator): void
     {
         $storedClass = $this->findStoredClass();

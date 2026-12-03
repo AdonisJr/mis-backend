@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests\Concerns;
 
+use App\Http\Requests\StoreSchoolClassRequest;
 use App\Http\Requests\StoreSectionRequest;
 use App\Models\ClassMeeting;
 use App\Models\Room;
 use App\Models\Section;
+use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Validator;
 
@@ -30,6 +32,8 @@ trait ValidatesClassMeetings
 
     abstract protected function findStoredRoomIds(): Collection;
 
+    abstract protected function findStoredMeetingTeacherIds(): Collection;
+
     /** @return array<string, array<int, mixed>> */
     public function buildMeetingRules(): array
     {
@@ -40,6 +44,7 @@ trait ValidatesClassMeetings
             'meetings.*.start_time' => ['bail', 'required', 'string', self::TIME_RULE],
             'meetings.*.end_time' => ['bail', 'required', 'string', self::TIME_RULE],
             'meetings.*.room_id' => StoreSectionRequest::buildIdRules('nullable', Room::class),
+            'meetings.*.teacher_id' => StoreSectionRequest::buildIdRules('nullable', User::class),
         ];
     }
 
@@ -52,10 +57,11 @@ trait ValidatesClassMeetings
             fn (Validator $validator) => $this->rejectEndBeforeStart($validator),
             fn (Validator $validator) => $this->rejectOverlappingMeetings($validator),
             fn (Validator $validator) => $this->rejectInactiveRooms($validator),
+            fn (Validator $validator) => $this->rejectInactiveMeetingTeachers($validator),
         ];
     }
 
-    /** @return list<array{day: int, start_minutes: int, end_minutes: int, room_id: int|null}> */
+    /** @return list<array{day: int, start_minutes: int, end_minutes: int, room_id: int|null, teacher_id: int|null}> */
     public function buildMeetingRows(): array
     {
         $meetingRows = [];
@@ -66,6 +72,7 @@ trait ValidatesClassMeetings
                 'start_minutes' => ClassMeeting::convertToMinutes($submittedMeeting['start_time']),
                 'end_minutes' => ClassMeeting::convertToMinutes($submittedMeeting['end_time']),
                 'room_id' => $this->resolveRoomId($submittedMeeting['room_id'] ?? null),
+                'teacher_id' => $this->resolveMeetingTeacherId($submittedMeeting['teacher_id'] ?? null),
             ];
         }
 
@@ -79,6 +86,18 @@ trait ValidatesClassMeetings
         }
 
         return $this->findTargetSection()?->room_id;
+    }
+
+    // reads input, not validated: the after() checks call it too
+    protected function resolveMeetingTeacherId(mixed $submittedTeacherId): ?int
+    {
+        if ($submittedTeacherId === null || $submittedTeacherId === '') {
+            return null;
+        }
+
+        $overrideTeacherId = (int) $submittedTeacherId;
+
+        return $overrideTeacherId === (int) $this->input('teacher_id') ? null : $overrideTeacherId;
     }
 
     private function hasMeetingErrors(Validator $validator): bool
@@ -207,6 +226,33 @@ trait ValidatesClassMeetings
                 $validator->errors()->add("meetings.{$meetingIndex}.room_id", StoreSectionRequest::ROOM_INACTIVE_MESSAGE);
             }
         }
+    }
+
+    private function rejectInactiveMeetingTeachers(Validator $validator): void
+    {
+        if ($this->hasMeetingErrors($validator)) {
+            return;
+        }
+
+        $storedTeacherIds = $this->findStoredMeetingTeacherIds();
+
+        foreach ($this->input('meetings') as $meetingIndex => $meeting) {
+            $teacherId = $this->resolveMeetingTeacherId($meeting['teacher_id'] ?? null);
+
+            if ($this->isMeetingTeacherBlocked($teacherId, $storedTeacherIds)) {
+                $validator->errors()->add("meetings.{$meetingIndex}.teacher_id", StoreSchoolClassRequest::TEACHER_NOT_ACTIVE_MESSAGE);
+            }
+        }
+    }
+
+    /** @param Collection<int, int> $storedTeacherIds */
+    private function isMeetingTeacherBlocked(?int $teacherId, Collection $storedTeacherIds): bool
+    {
+        if ($teacherId === null || $storedTeacherIds->contains($teacherId)) {
+            return false;
+        }
+
+        return ! User::activeTeachers()->whereKey($teacherId)->exists();
     }
 
     /** @param Collection<int, int> $storedRoomIds */

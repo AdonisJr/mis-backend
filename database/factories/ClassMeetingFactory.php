@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\ClassMeeting;
 use App\Models\SchoolClass;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -29,6 +30,12 @@ class ClassMeetingFactory extends Factory
             'start_minutes' => self::DEFAULT_START_MINUTES,
             'end_minutes' => self::DEFAULT_END_MINUTES,
             'room_id' => null,
+            'teacher_id' => null,
         ];
+    }
+
+    public function overriddenBy(User $teacher): static
+    {
+        return $this->state(fn (array $attributes) => ['teacher_id' => $teacher->id]);
     }
 }

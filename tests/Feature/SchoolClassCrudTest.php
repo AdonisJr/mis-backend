@@ -63,6 +63,7 @@ class SchoolClassCrudTest extends TestCase
         $this->assertEquals([
             'class_id' => ['classes', 'cascade'],
             'room_id' => ['rooms', 'restrict'],
+            'teacher_id' => ['users', 'restrict'],
         ], $this->mapForeignKeys('class_meetings'));
 
         $schoolClass = SchoolClass::factory()->create();

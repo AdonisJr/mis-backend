@@ -243,6 +243,19 @@ class MyClassesTest extends TestCase
         $this->assertSame($oneClassCount, $threeClassCount);
     }
 
+    public function test_meeting_keys_stay_six_with_an_override(): void
+    {
+        $schoolClass = $this->createJhsClass($this->teacher);
+        $this->addOverrideMeeting($schoolClass, $this->mathTeacher);
+
+        $classRow = $this->withToken($this->teacherToken)->getJson($this->buildMyClassesUrl(['school_year_id' => $this->schoolYear->id]))
+            ->assertOk()
+            ->json('classes.0');
+
+        $this->assertSame(self::MEETING_KEYS, array_keys($classRow['meetings'][0]));
+        $this->assertSame(self::MEETING_KEYS, array_keys($classRow['meetings'][1]));
+    }
+
     private function countQueriesFor(string $url): int
     {
         DB::flushQueryLog();

@@ -18,7 +18,7 @@ class ScheduleConflictFinder
 
     public function __construct(private readonly SchoolClass $schoolClass) {}
 
-    /** @param array{day: int, start_minutes: int, end_minutes: int, room_id: int|null} $meetingRow */
+    /** @param array{day: int, start_minutes: int, end_minutes: int, room_id: int|null, teacher_id: int|null} $meetingRow */
     public function findConflict(array $meetingRow): ?ClassMeeting
     {
         $conflictQuery = ClassMeeting::query()
@@ -38,13 +38,14 @@ class ScheduleConflictFinder
             ->first();
     }
 
-    public function formatConflictMessage(ClassMeeting $clashingMeeting, ?int $roomId): string
+    /** @param array{day: int, start_minutes: int, end_minutes: int, room_id: int|null, teacher_id: int|null} $meetingRow */
+    public function formatConflictMessage(ClassMeeting $clashingMeeting, array $meetingRow): string
     {
         $clashingClass = $clashingMeeting->schoolClass;
 
         $conflictKind = match (true) {
-            $clashingClass->teacher_id === $this->schoolClass->teacher_id => self::KIND_TEACHER,
-            $roomId !== null && $clashingMeeting->room_id === $roomId => self::KIND_ROOM,
+            $clashingMeeting->resolveEffectiveTeacherId() === $this->resolveRowTeacherId($meetingRow) => self::KIND_TEACHER,
+            $meetingRow['room_id'] !== null && $clashingMeeting->room_id === $meetingRow['room_id'] => self::KIND_ROOM,
             default => self::KIND_SECTION,
         };
 
@@ -71,14 +72,20 @@ class ScheduleConflictFinder
 
     /**
      * @param  Builder<ClassMeeting>  $conflictQuery
-     * @param  array{day: int, start_minutes: int, end_minutes: int, room_id: int|null}  $meetingRow
+     * @param  array{day: int, start_minutes: int, end_minutes: int, room_id: int|null, teacher_id: int|null}  $meetingRow
      */
     private function applyOwnerFilter(Builder $conflictQuery, array $meetingRow): void
     {
         $conflictQuery->where(function (Builder $ownerQuery) use ($meetingRow) {
-            $ownerQuery->where('classes.teacher_id', $this->schoolClass->teacher_id)
+            $ownerQuery->whereRaw(ClassMeeting::EFFECTIVE_TEACHER_SQL.' = ?', [$this->resolveRowTeacherId($meetingRow)])
                 ->orWhere('classes.section_id', $this->schoolClass->section_id)
                 ->when($meetingRow['room_id'] !== null, fn (Builder $query) => $query->orWhere('class_meetings.room_id', $meetingRow['room_id']));
         });
+    }
+
+    /** @param array{day: int, start_minutes: int, end_minutes: int, room_id: int|null, teacher_id: int|null} $meetingRow */
+    private function resolveRowTeacherId(array $meetingRow): int
+    {
+        return $meetingRow['teacher_id'] ?? $this->schoolClass->teacher_id;
     }
 }
