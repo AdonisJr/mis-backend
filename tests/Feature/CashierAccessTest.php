@@ -68,6 +68,47 @@ class CashierAccessTest extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideCashControlRoutes(): array
+    {
+        return [
+            'closeouts list' => ['GET', '/cashier-closeouts'],
+            'closeout show' => ['GET', '/cashier-closeouts/{id}'],
+            'closeout verify' => ['PUT', '/cashier-closeouts/{id}/verify'],
+            'closeout reopen' => ['PUT', '/cashier-closeouts/{id}/reopen'],
+            'deposits list' => ['GET', '/bank-deposits'],
+            'deposits undeposited' => ['GET', '/bank-deposits/undeposited'],
+            'deposit show' => ['GET', '/bank-deposits/{id}'],
+            'deposit create' => ['POST', '/bank-deposits'],
+            'deposit void' => ['PUT', '/bank-deposits/{id}/void'],
+        ];
+    }
+
+    #[DataProvider('provideCashControlRoutes')]
+    public function test_cashier_gets_403_on_cash_control_routes(string $method, string $uriPattern): void
+    {
+        $snapshot = $this->snapshotCashControlTables();
+
+        $this->sendAs($this->createCashierToken(), $method, self::MIS_URL.str_replace('{id}', '1', $uriPattern), ['reason' => 'x', 'void_reason' => 'x'])
+            ->assertForbidden()
+            ->assertExactJson(self::FORBIDDEN_BODY);
+
+        $this->assertEquals($snapshot, $this->snapshotCashControlTables());
+    }
+
+    public function test_cashier_can_use_own_day_closeout_routes(): void
+    {
+        $cashierToken = $this->createCashierToken();
+        $ownDayUrl = self::MIS_URL.'/cashier-closeouts';
+
+        $this->sendAs($cashierToken, 'GET', $ownDayUrl.'/my-day')->assertOk();
+        $this->sendAs($cashierToken, 'PUT', $ownDayUrl.'/my-day/counts', ['denominations' => ['bill_1000' => 1], 'counted_check_total' => '0.00'])->assertOk();
+        $this->sendAs($cashierToken, 'PUT', $ownDayUrl.'/my-day/submit', ['remark' => 'Counted'])->assertOk();
+        $this->sendAs($cashierToken, 'GET', $ownDayUrl.'/mine')->assertOk();
+    }
+
     #[DataProvider('provideRegistryRoutes')]
     public function test_cashier_gets_403_on_registry_routes(string $method, string $uriPattern): void
     {
@@ -114,6 +155,17 @@ class CashierAccessTest extends TestCase
             'school_year_id' => $this->schoolYear->id,
             'payment_plan_id' => $this->paymentPlan->id,
         ];
+    }
+
+    /**
+     * @return list<array<int, object>>
+     */
+    private function snapshotCashControlTables(): array
+    {
+        return array_map(
+            fn (string $table) => DB::table($table)->orderBy('id')->get()->all(),
+            ['cashier_closeouts', 'bank_deposits', 'journal_entries'],
+        );
     }
 
     /**

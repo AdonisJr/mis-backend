@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Payment extends Model
 {
@@ -33,7 +34,7 @@ class Payment extends Model
 
     public const TRANSACTION_ATTEMPTS = 3;
 
-    public const ROW_RELATIONS = ['student', 'recorder', 'voider'];
+    public const ROW_RELATIONS = ['student', 'recorder', 'voider', 'recorderClosedCloseouts'];
 
     public const RECEIPT_RELATIONS = [...self::ROW_RELATIONS, 'schoolYear', 'assessment.gradeLevel', 'assessment.program'];
 
@@ -98,6 +99,14 @@ class Payment extends Model
         return $this->belongsTo(User::class, 'voided_by');
     }
 
+    /** @return HasMany<CashierCloseout, $this> */
+    public function recorderClosedCloseouts(): HasMany
+    {
+        return $this->hasMany(CashierCloseout::class, 'cashier_id', 'recorded_by')
+            ->whereIn('status', CashierCloseout::CLOSED_STATUSES)
+            ->select(['id', 'cashier_id', 'business_date']);
+    }
+
     /** @param Builder<Payment> $query */
     public function scopeValid(Builder $query): void
     {
@@ -129,8 +138,13 @@ class Payment extends Model
         return $this->recorded_by === $user->id && $this->created_at->isToday();
     }
 
+    public function isBusinessDayClosed(): bool
+    {
+        return $this->recorderClosedCloseouts->contains(fn (CashierCloseout $closeout) => $closeout->business_date->isSameDay($this->payment_date));
+    }
+
     public function canBeVoidedBy(User $user): bool
     {
-        return ! $this->isVoided() && $this->isVoidPermittedFor($user);
+        return ! $this->isVoided() && $this->isVoidPermittedFor($user) && ($user->hasRole(Role::ADMIN) || ! $this->isBusinessDayClosed());
     }
 }

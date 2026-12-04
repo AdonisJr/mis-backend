@@ -11,6 +11,7 @@ use App\Http\Resources\PaymentLedgerResource;
 use App\Http\Resources\PaymentReceiptResource;
 use App\Http\Resources\PaymentResource;
 use App\Models\Assessment;
+use App\Models\CashierCloseout;
 use App\Models\Payment;
 use App\Models\Role;
 use App\Models\Student;
@@ -38,6 +39,8 @@ class PaymentController extends Controller
     public const VOID_NOT_ALLOWED_MESSAGE = 'Cashiers can only void their own payments on the day they were recorded.';
 
     public const NO_CURRENT_ASSESSMENT_MESSAGE = 'The student has no current assessment for this school year.';
+
+    public const DAY_CLOSED_MESSAGE = 'This business day is closed. Ask an admin to change its payments.';
 
     private const SEARCH_COLUMNS = ['students.lrn', 'students.first_name', 'students.middle_name', 'students.last_name', 'payments.ar_number'];
 
@@ -152,7 +155,9 @@ class PaymentController extends Controller
 
     private function recordWithinLock(StorePaymentRequest $request): Payment
     {
+        $paymentDate = $request->validated('payment_date') ?? today()->toDateString();
         $assessment = $this->lockCurrentAssessment((int) $request->validated('assessment_id'));
+        $this->guardRecordDay($request, $paymentDate);
         $assessment->load('payments');
         $amount = BigDecimal::of((string) $request->validated('amount'))->toScale(self::MONEY_SCALE);
         $balance = $assessment->calculateBalance();
@@ -166,7 +171,7 @@ class PaymentController extends Controller
             'assessment_id' => $assessment->id,
             'student_id' => $assessment->student_id,
             'school_year_id' => $assessment->school_year_id,
-            'payment_date' => $request->validated('payment_date') ?? today()->toDateString(),
+            'payment_date' => $paymentDate,
             // allocated after the balance check so a rejected payment never reaches the counter
             'ar_number' => ReceiptNumberAllocator::allocateNext(),
             'amount' => (string) $amount,
@@ -180,9 +185,47 @@ class PaymentController extends Controller
         return $payment;
     }
 
+    private function guardRecordDay(StorePaymentRequest $request, string $paymentDate): void
+    {
+        $closedCloseout = $this->lockClosedCloseout($request->user()->id, $paymentDate);
+
+        if ($closedCloseout === null) {
+            return;
+        }
+
+        if (! $request->user()->hasRole(Role::ADMIN)) {
+            throw ValidationException::withMessages(['payment_date' => self::DAY_CLOSED_MESSAGE]);
+        }
+
+        $closedCloseout->flagChangedAfterClose();
+    }
+
+    private function guardVoidDay(VoidPaymentRequest $request, Payment $payment): void
+    {
+        $closedCloseout = $this->lockClosedCloseout($payment->recorded_by, $payment->payment_date->toDateString());
+
+        if ($closedCloseout === null) {
+            return;
+        }
+
+        if (! $request->user()->hasRole(Role::ADMIN)) {
+            throw ValidationException::withMessages(['payment' => self::DAY_CLOSED_MESSAGE]);
+        }
+
+        $closedCloseout->flagChangedAfterClose();
+    }
+
+    /** Locks the recorder's day (user row, then closeout) and returns the closeout only when it is submitted or verified. */
+    private function lockClosedCloseout(int $recorderId, string $businessDate): ?CashierCloseout
+    {
+        $closeout = CashierCloseout::lockForDay($recorderId, $businessDate);
+
+        return $closeout?->isClosed() ? $closeout : null;
+    }
+
     private function lockCurrentAssessment(int $assessmentId): Assessment
     {
-        // lock order student -> assessment -> counter, shared with re-assess, so the paths cannot deadlock
+        // lock order student -> assessment -> recorder user -> closeout -> counter, shared with re-assess and the closeout day, so the paths cannot deadlock
         $studentId = Assessment::whereKey($assessmentId)->value('student_id');
         Student::whereKey($studentId)->lockForUpdate()->first();
         // re-read under the lock: another tab may have re-assessed meanwhile
@@ -203,6 +246,8 @@ class PaymentController extends Controller
         if ($payment->isVoided()) {
             throw ValidationException::withMessages(['payment' => self::ALREADY_VOIDED_MESSAGE]);
         }
+
+        $this->guardVoidDay($request, $payment);
 
         $payment->forceFill([
             'voided_at' => now(),

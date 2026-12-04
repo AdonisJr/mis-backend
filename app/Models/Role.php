@@ -36,6 +36,10 @@ class Role extends Model
 
     public const ACCOUNTING_ROLES = [self::ADMIN, self::ACCOUNTANT];
 
+    public const CLOSEOUT_ROLES = [self::ADMIN, self::CASHIER];
+
+    public const CASH_CONTROL_ROLES = [self::ADMIN, self::ACCOUNTANT];
+
     // assignable and session roles; the session group also holds the school-year, term and grade-level picker reads; teacher stays last for the route reachability test
     public const EMPLOYEE_ROLES = [self::ADMIN, self::REGISTRAR, self::CASHIER, self::ACCOUNTANT, self::TEACHER];
 

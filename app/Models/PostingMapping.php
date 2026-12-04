@@ -37,6 +37,10 @@ class PostingMapping extends Model
 
     public const PURPOSE_CASH_BANK_TRANSFER = 'cash_bank_transfer';
 
+    public const PURPOSE_CASH_SHORT_OVER = 'cash_short_over';
+
+    public const PURPOSE_CASH_IN_BANK = 'cash_in_bank';
+
     public const GROUP_RECEIVABLES = 'receivables';
 
     public const GROUP_REVENUE = 'revenue';
@@ -60,6 +64,8 @@ class PostingMapping extends Model
         self::PURPOSE_CASH_CHECK => ['label' => 'Cash – Check', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_ASSET],
         self::PURPOSE_CASH_E_WALLET => ['label' => 'Cash – E-wallet', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_ASSET],
         self::PURPOSE_CASH_BANK_TRANSFER => ['label' => 'Cash – Bank transfer', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_ASSET],
+        self::PURPOSE_CASH_SHORT_OVER => ['label' => 'Cash short and over', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_EXPENSE],
+        self::PURPOSE_CASH_IN_BANK => ['label' => 'Cash in bank (deposits)', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_ASSET],
     ];
 
     public const PURPOSES = [
@@ -75,6 +81,8 @@ class PostingMapping extends Model
         self::PURPOSE_CASH_CHECK,
         self::PURPOSE_CASH_E_WALLET,
         self::PURPOSE_CASH_BANK_TRANSFER,
+        self::PURPOSE_CASH_SHORT_OVER,
+        self::PURPOSE_CASH_IN_BANK,
     ];
 
     public const REVENUE_PURPOSE_BY_CATEGORY = [
@@ -119,6 +127,22 @@ class PostingMapping extends Model
     public static function loadAccountsByPurpose(): Collection
     {
         return self::with('account')->get()->mapWithKeys(fn (self $mapping) => [$mapping->purpose => $mapping->account]);
+    }
+
+    /**
+     * A bank deposit posts to its own bank account instead of the mapped one.
+     *
+     * @param  Collection<string, Account|null>  $accountsByPurpose
+     * @return Collection<string, Account|null>
+     */
+    public static function applyRecordAccounts(Collection $accountsByPurpose, Model $record): Collection
+    {
+        if (! $record instanceof BankDeposit) {
+            return $accountsByPurpose;
+        }
+
+        // collect(): an Eloquent collection would merge by model key and drop the purpose keys
+        return collect($accountsByPurpose->all())->put(self::PURPOSE_CASH_IN_BANK, $record->bankAccount);
     }
 
     /** @return list<array<string, mixed>> */

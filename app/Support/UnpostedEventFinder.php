@@ -4,10 +4,13 @@ namespace App\Support;
 
 use App\Models\Account;
 use App\Models\Assessment;
+use App\Models\BankDeposit;
+use App\Models\CashierCloseout;
 use App\Models\Payment;
 use App\Models\PostingMapping;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -24,7 +27,21 @@ class UnpostedEventFinder
 
     public const TYPE_ASSESSMENT_REVERSAL = 'assessment_reversal';
 
-    public const TYPE_ORDER = [self::TYPE_ASSESSMENT, self::TYPE_PAYMENT, self::TYPE_PAYMENT_VOID, self::TYPE_ASSESSMENT_REVERSAL];
+    public const TYPE_CLOSEOUT_OVER_SHORT = 'closeout_over_short';
+
+    public const TYPE_BANK_DEPOSIT = 'bank_deposit';
+
+    public const TYPE_BANK_DEPOSIT_VOID = 'bank_deposit_void';
+
+    public const TYPE_ORDER = [
+        self::TYPE_ASSESSMENT,
+        self::TYPE_PAYMENT,
+        self::TYPE_PAYMENT_VOID,
+        self::TYPE_ASSESSMENT_REVERSAL,
+        self::TYPE_CLOSEOUT_OVER_SHORT,
+        self::TYPE_BANK_DEPOSIT,
+        self::TYPE_BANK_DEPOSIT_VOID,
+    ];
 
     public const REASON_MAPPING_MISSING = 'mapping_missing';
 
@@ -53,15 +70,33 @@ class UnpostedEventFinder
 
     public const PAYMENT_EVENT_RELATIONS = ['student'];
 
-    private const ASSESSMENT_TYPES = [self::TYPE_ASSESSMENT, self::TYPE_ASSESSMENT_REVERSAL];
-
-    private const REVERSAL_TYPES = [self::TYPE_PAYMENT_VOID, self::TYPE_ASSESSMENT_REVERSAL];
+    private const REVERSAL_TYPES = [self::TYPE_PAYMENT_VOID, self::TYPE_ASSESSMENT_REVERSAL, self::TYPE_BANK_DEPOSIT_VOID];
 
     private const DATE_COLUMN_BY_TYPE = [
         self::TYPE_ASSESSMENT => 'created_at',
         self::TYPE_PAYMENT => 'payment_date',
         self::TYPE_PAYMENT_VOID => 'voided_at',
         self::TYPE_ASSESSMENT_REVERSAL => 'superseded_at',
+        self::TYPE_CLOSEOUT_OVER_SHORT => 'business_date',
+        self::TYPE_BANK_DEPOSIT => 'deposit_date',
+        self::TYPE_BANK_DEPOSIT_VOID => 'voided_at',
+    ];
+
+    public const MODEL_BY_TYPE = [
+        self::TYPE_ASSESSMENT => Assessment::class,
+        self::TYPE_PAYMENT => Payment::class,
+        self::TYPE_PAYMENT_VOID => Payment::class,
+        self::TYPE_ASSESSMENT_REVERSAL => Assessment::class,
+        self::TYPE_CLOSEOUT_OVER_SHORT => CashierCloseout::class,
+        self::TYPE_BANK_DEPOSIT => BankDeposit::class,
+        self::TYPE_BANK_DEPOSIT_VOID => BankDeposit::class,
+    ];
+
+    public const RELATIONS_BY_MODEL = [
+        Assessment::class => self::ASSESSMENT_EVENT_RELATIONS,
+        Payment::class => self::PAYMENT_EVENT_RELATIONS,
+        CashierCloseout::class => ['cashier'],
+        BankDeposit::class => ['bankAccount'],
     ];
 
     /** @var Collection<string, Account|null> */
@@ -93,30 +128,23 @@ class UnpostedEventFinder
      * One query per record kind, whatever the number of events.
      *
      * @param  Collection<int, array{type: string, id: int, date: string}>  $eventKeys
-     * @return Collection<int, array{type: string, date: string, record: Assessment|Payment, reason: string}>
+     * @return Collection<int, array{type: string, date: string, record: Model, reason: string}>
      */
     public function hydrateEvents(Collection $eventKeys): Collection
     {
-        $assessmentIds = $eventKeys->filter(fn (array $eventKey) => $this->isAssessmentType($eventKey['type']))->pluck('id');
-        $paymentIds = $eventKeys->reject(fn (array $eventKey) => $this->isAssessmentType($eventKey['type']))->pluck('id');
-        $assessments = Assessment::whereIn('id', $assessmentIds)->with(self::ASSESSMENT_EVENT_RELATIONS)->get()->keyBy('id');
-        $payments = Payment::whereIn('id', $paymentIds)->with(self::PAYMENT_EVENT_RELATIONS)->get()->keyBy('id');
+        $recordsByModel = $eventKeys
+            ->groupBy(fn (array $eventKey) => self::MODEL_BY_TYPE[$eventKey['type']])
+            ->map(fn (Collection $modelKeys, string $modelClass) => $modelClass::whereIn('id', $modelKeys->pluck('id'))->with(self::RELATIONS_BY_MODEL[$modelClass])->get()->keyBy('id'));
 
-        return $eventKeys->map(function (array $eventKey) use ($assessments, $payments) {
-            $record = $this->isAssessmentType($eventKey['type']) ? $assessments->get($eventKey['id']) : $payments->get($eventKey['id']);
-
-            return $this->buildEvent($eventKey, $record);
-        })->values();
+        return $eventKeys->map(fn (array $eventKey) => $this->buildEvent($eventKey, $recordsByModel[self::MODEL_BY_TYPE[$eventKey['type']]]->get($eventKey['id'])))->values();
     }
 
     /** Single reload for the locked re-check inside the poster's transaction. */
-    public function loadRecord(array $eventKey): Assessment|Payment
+    public function loadRecord(array $eventKey): Model
     {
-        if ($this->isAssessmentType($eventKey['type'])) {
-            return Assessment::with(self::ASSESSMENT_EVENT_RELATIONS)->findOrFail($eventKey['id']);
-        }
+        $modelClass = self::MODEL_BY_TYPE[$eventKey['type']];
 
-        return Payment::with(self::PAYMENT_EVENT_RELATIONS)->findOrFail($eventKey['id']);
+        return $modelClass::with(self::RELATIONS_BY_MODEL[$modelClass])->findOrFail($eventKey['id']);
     }
 
     public function isStillPending(array $eventKey): bool
@@ -129,7 +157,7 @@ class UnpostedEventFinder
     {
         $dateColumn = self::DATE_COLUMN_BY_TYPE[$type];
 
-        return $this->buildPendingQuery($type)->get(['id', $dateColumn])->map(fn (Assessment|Payment $record) => [
+        return $this->buildPendingQuery($type)->get(['id', $dateColumn])->map(fn (Model $record) => [
             'type' => $type,
             'id' => $record->id,
             'date' => $record->{$dateColumn}->toDateString(),
@@ -148,6 +176,12 @@ class UnpostedEventFinder
                 ->whereExists($this->buildOriginalQuery('payments', 'payment')->whereNull('journal_entries.reversed_by_id')),
             self::TYPE_ASSESSMENT_REVERSAL => Assessment::query()->where('assessments.status', Assessment::STATUS_SUPERSEDED)
                 ->whereExists($this->buildOriginalQuery('assessments', 'assessment')->whereNull('journal_entries.reversed_by_id')),
+            self::TYPE_CLOSEOUT_OVER_SHORT => CashierCloseout::query()->verified()->where('cashier_closeouts.over_short', '!=', 0)
+                ->whereNotExists($this->buildOriginalQuery('cashier_closeouts', 'cashier_closeout')),
+            self::TYPE_BANK_DEPOSIT => BankDeposit::query()->valid()
+                ->whereNotExists($this->buildOriginalQuery('bank_deposits', 'bank_deposit')),
+            self::TYPE_BANK_DEPOSIT_VOID => BankDeposit::query()->voided()
+                ->whereExists($this->buildOriginalQuery('bank_deposits', 'bank_deposit')->whereNull('journal_entries.reversed_by_id')),
         };
     }
 
@@ -168,27 +202,23 @@ class UnpostedEventFinder
         return [$eventKey['date'], array_search($eventKey['type'], self::TYPE_ORDER, true), $eventKey['id']];
     }
 
-    private function isAssessmentType(string $type): bool
-    {
-        return in_array($type, self::ASSESSMENT_TYPES, true);
-    }
-
     /**
      * @param  array{type: string, id: int, date: string}  $eventKey
-     * @return array{type: string, date: string, record: Assessment|Payment, reason: string}
+     * @return array{type: string, date: string, record: Model, reason: string}
      */
-    private function buildEvent(array $eventKey, Assessment|Payment $record): array
+    private function buildEvent(array $eventKey, Model $record): array
     {
         return ['type' => $eventKey['type'], 'date' => $eventKey['date'], 'record' => $record, 'reason' => $this->resolveReason($eventKey['type'], $record)];
     }
 
-    private function resolveReason(string $type, Assessment|Payment $record): string
+    private function resolveReason(string $type, Model $record): string
     {
         if (in_array($type, self::REVERSAL_TYPES, true)) {
             return self::REASON_NOT_POSTED;
         }
 
-        $neededAccounts = collect(BillingEntryBuilder::buildLines($record))->map(fn (array $line) => $this->accountsByPurpose->get($line['purpose']));
+        $recordAccounts = PostingMapping::applyRecordAccounts($this->accountsByPurpose, $record);
+        $neededAccounts = collect(BillingEntryBuilder::buildLines($record))->map(fn (array $line) => $recordAccounts->get($line['purpose']));
 
         return match (true) {
             $neededAccounts->contains(fn (?Account $account) => $account === null) => self::REASON_MAPPING_MISSING,

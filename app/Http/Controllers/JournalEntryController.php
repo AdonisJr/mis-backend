@@ -25,7 +25,7 @@ class JournalEntryController extends Controller
 
     public const POSTED_LOCKED_MESSAGE = 'Posted entries cannot be changed. Reverse it instead.';
 
-    public const BILLING_LOCKED_MESSAGE = 'Billing entries are reversed by voiding the payment or re-assessing.';
+    public const BILLING_LOCKED_MESSAGE = 'System entries change only through their source: void the payment or deposit, re-assess, or post a correcting entry.';
 
     private const SEARCH_COLUMNS = ['number', 'description', 'reference'];
 
