@@ -30,7 +30,7 @@ class Assessment extends Model
 
     public const LIST_RELATIONS = ['student', 'gradeLevel', 'program', 'creator', 'superseder'];
 
-    public const LEDGER_RELATIONS = ['student', 'schoolYear', 'gradeLevel', 'program', 'installments', 'payments.student', 'payments.recorder', 'payments.voider'];
+    public const LEDGER_RELATIONS = ['student', 'schoolYear', 'gradeLevel', 'program', 'installments', 'payments.student', 'payments.recorder', 'payments.voider', 'payments.recorderClosedCloseouts'];
 
     public const AGING_RELATIONS = ['student', 'schoolYear', 'gradeLevel', 'installments', 'payments'];
 

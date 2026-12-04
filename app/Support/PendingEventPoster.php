@@ -2,11 +2,13 @@
 
 namespace App\Support;
 
-use App\Models\Assessment;
+use App\Models\BankDeposit;
+use App\Models\CashierCloseout;
 use App\Models\Payment;
 use App\Models\PostingMapping;
 use App\Models\Student;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -33,7 +35,7 @@ class PendingEventPoster
         $this->billingPosting = new BillingPosting($poster);
     }
 
-    /** @return array{posted_count: int, failed_count: int, failures: Collection<int, array{type: string, date: string, record: Assessment|Payment, reason: string}>} */
+    /** @return array{posted_count: int, failed_count: int, failures: Collection<int, array{type: string, date: string, record: Model, reason: string}>} */
     public function postAll(): array
     {
         $postedCount = 0;
@@ -75,14 +77,7 @@ class PendingEventPoster
     /** @param  array{type: string, id: int, date: string}  $eventKey */
     private function postWithinLock(array $eventKey): string
     {
-        $isPaymentEvent = in_array($eventKey['type'], [UnpostedEventFinder::TYPE_PAYMENT, UnpostedEventFinder::TYPE_PAYMENT_VOID], true);
-        // read unlocked, then lock student -> payment, the order PaymentController::recordWithinLock takes
-        $studentId = $isPaymentEvent ? Payment::whereKey($eventKey['id'])->value('student_id') : Assessment::whereKey($eventKey['id'])->value('student_id');
-        Student::whereKey($studentId)->lockForUpdate()->first();
-
-        if ($isPaymentEvent) {
-            Payment::whereKey($eventKey['id'])->lockForUpdate()->first();
-        }
+        $this->lockSourceRows($eventKey);
 
         if (! $this->eventFinder->isStillPending($eventKey)) {
             return self::OUTCOME_SKIPPED;
@@ -97,20 +92,43 @@ class PendingEventPoster
         return self::OUTCOME_FAILED;
     }
 
-    private function dispatchPost(string $type, Assessment|Payment $record): bool
+    /** @param  array{type: string, id: int, date: string}  $eventKey */
+    private function lockSourceRows(array $eventKey): void
+    {
+        $modelClass = UnpostedEventFinder::MODEL_BY_TYPE[$eventKey['type']];
+
+        if (in_array($modelClass, [CashierCloseout::class, BankDeposit::class], true)) {
+            $modelClass::whereKey($eventKey['id'])->lockForUpdate()->first();
+
+            return;
+        }
+
+        // read unlocked, then lock student -> payment, the order PaymentController::recordWithinLock takes
+        $studentId = $modelClass::whereKey($eventKey['id'])->value('student_id');
+        Student::whereKey($studentId)->lockForUpdate()->first();
+
+        if ($modelClass === Payment::class) {
+            Payment::whereKey($eventKey['id'])->lockForUpdate()->first();
+        }
+    }
+
+    private function dispatchPost(string $type, Model $record): bool
     {
         return match ($type) {
             UnpostedEventFinder::TYPE_ASSESSMENT => $this->billingPosting->postAssessment($record),
             UnpostedEventFinder::TYPE_PAYMENT => $this->billingPosting->postPayment($record),
             UnpostedEventFinder::TYPE_PAYMENT_VOID => $this->billingPosting->reversePayment($record),
             UnpostedEventFinder::TYPE_ASSESSMENT_REVERSAL => $this->billingPosting->reverseAssessment($record),
+            UnpostedEventFinder::TYPE_CLOSEOUT_OVER_SHORT => $this->billingPosting->postCloseoutOverShort($record),
+            UnpostedEventFinder::TYPE_BANK_DEPOSIT => $this->billingPosting->postDeposit($record),
+            UnpostedEventFinder::TYPE_BANK_DEPOSIT_VOID => $this->billingPosting->reverseDeposit($record),
         };
     }
 
     /**
      * @param  Collection<int, array{type: string, id: int, date: string}>  $failedKeys
      * @param  list<string|null>  $failureReasons
-     * @return Collection<int, array{type: string, date: string, record: Assessment|Payment, reason: string}>
+     * @return Collection<int, array{type: string, date: string, record: Model, reason: string}>
      */
     private function attachFailureReasons(Collection $failedKeys, array $failureReasons): Collection
     {

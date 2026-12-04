@@ -5,6 +5,8 @@ use App\Http\Controllers\AssessmentCandidateController;
 use App\Http\Controllers\AssessmentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BankDepositController;
+use App\Http\Controllers\CashierCloseoutController;
 use App\Http\Controllers\ClassListController;
 use App\Http\Controllers\ClassQuarterController;
 use App\Http\Controllers\ClassRecordController;
@@ -222,6 +224,25 @@ Route::prefix('mis')->group(function () {
         Route::put('/payments/{id}/void', [PaymentController::class, 'voidPayment'])->whereNumber('id');
         Route::post('/promissory-notes', [PromissoryNoteController::class, 'createNote']);
         Route::put('/promissory-notes/{id}/cancel', [PromissoryNoteController::class, 'cancelNote'])->whereNumber('id');
+    });
+
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::CLOSEOUT_ROLES)])->group(function () {
+        Route::get('/cashier-closeouts/my-day', [CashierCloseoutController::class, 'showMyDay']);
+        Route::put('/cashier-closeouts/my-day/counts', [CashierCloseoutController::class, 'saveMyDayCounts']);
+        Route::put('/cashier-closeouts/my-day/submit', [CashierCloseoutController::class, 'submitMyDay']);
+        Route::get('/cashier-closeouts/mine', [CashierCloseoutController::class, 'listMyCloseouts']);
+    });
+
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::CASH_CONTROL_ROLES)])->group(function () {
+        Route::get('/cashier-closeouts', [CashierCloseoutController::class, 'listCloseouts']);
+        Route::get('/cashier-closeouts/{id}', [CashierCloseoutController::class, 'showCloseout'])->whereNumber('id');
+        Route::put('/cashier-closeouts/{id}/verify', [CashierCloseoutController::class, 'verifyCloseout'])->whereNumber('id');
+        Route::put('/cashier-closeouts/{id}/reopen', [CashierCloseoutController::class, 'reopenCloseout'])->whereNumber('id');
+        Route::get('/bank-deposits', [BankDepositController::class, 'listDeposits']);
+        Route::get('/bank-deposits/undeposited', [BankDepositController::class, 'listUndeposited']);
+        Route::get('/bank-deposits/{id}', [BankDepositController::class, 'showDeposit'])->whereNumber('id');
+        Route::post('/bank-deposits', [BankDepositController::class, 'createDeposit']);
+        Route::put('/bank-deposits/{id}/void', [BankDepositController::class, 'voidDeposit'])->whereNumber('id');
     });
 
     Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN])->group(function () {

@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Http\Requests\StoreJournalEntryRequest;
 use App\Models\Assessment;
+use App\Models\BankDeposit;
+use App\Models\CashierCloseout;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Payment;
@@ -45,6 +47,33 @@ class BillingPosting
         return $this->postRecord($payment);
     }
 
+    public function postCloseoutOverShort(CashierCloseout $closeout): bool
+    {
+        $this->lastFailureReason = null;
+
+        if (BigDecimal::of($closeout->over_short)->isZero()) {
+            return false;
+        }
+
+        return $this->postRecord($closeout);
+    }
+
+    public function postDeposit(BankDeposit $deposit): bool
+    {
+        $this->lastFailureReason = null;
+
+        return $this->postRecord($deposit);
+    }
+
+    public function reverseDeposit(BankDeposit $deposit): bool
+    {
+        $this->lastFailureReason = null;
+        $reversal = JournalEntry::buildForSource($deposit);
+        $reversal->forceFill(['entry_date' => $deposit->voided_at->toDateString(), 'reversal_reason' => $deposit->void_reason]);
+
+        return $this->reverseOriginal($reversal);
+    }
+
     public function reverseAssessment(Assessment $superseded): bool
     {
         $this->lastFailureReason = null;
@@ -70,13 +99,13 @@ class BillingPosting
         $this->postAssessment($replacement);
     }
 
-    private function postRecord(Assessment|Payment $record): bool
+    private function postRecord(Assessment|Payment|CashierCloseout|BankDeposit $record): bool
     {
         if (JournalEntry::originalsFor(JournalEntry::buildForSource($record))->exists()) {
             return false;
         }
 
-        $lineRows = $this->resolveLineRows(BillingEntryBuilder::buildLines($record));
+        $lineRows = $this->resolveLineRows($record);
 
         if ($lineRows === null) {
             return false;
@@ -92,13 +121,11 @@ class BillingPosting
         return true;
     }
 
-    /**
-     * @param  list<array{purpose: string, debit: string, credit: string}>  $purposeLines
-     * @return list<array<string, mixed>>|null
-     */
-    private function resolveLineRows(array $purposeLines): ?array
+    /** @return list<array<string, mixed>>|null */
+    private function resolveLineRows(Assessment|Payment|CashierCloseout|BankDeposit $record): ?array
     {
-        $accountsByPurpose = PostingMapping::loadAccountsByPurpose();
+        $purposeLines = BillingEntryBuilder::buildLines($record);
+        $accountsByPurpose = PostingMapping::applyRecordAccounts(PostingMapping::loadAccountsByPurpose(), $record);
         $lineRows = [];
 
         foreach ($purposeLines as $purposeLine) {
@@ -131,7 +158,7 @@ class BillingPosting
     }
 
     /** @param  list<array<string, mixed>>  $lineRows */
-    private function saveAndPost(Assessment|Payment $record, array $lineRows): JournalEntry
+    private function saveAndPost(Assessment|Payment|CashierCloseout|BankDeposit $record, array $lineRows): JournalEntry
     {
         // built inside the closure so a retried transaction never re-saves a rolled-back model
         $entry = BillingEntryBuilder::buildEntry($record);

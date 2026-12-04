@@ -54,8 +54,8 @@ class AccountListTest extends TestCase
         $this->assertSame('1010', $firstPage->json('accounts.0.code'));
 
         $lastPageCodes = $this->listCodes($this->fetchAccountList(['page' => 3]));
-        $this->assertSame('5100', end($lastPageCodes));
-        $this->assertCount(3, $lastPageCodes);
+        $this->assertSame('5110', end($lastPageCodes));
+        $this->assertCount(4, $lastPageCodes);
     }
 
     public function test_list_rows_have_account_keys(): void
@@ -72,7 +72,7 @@ class AccountListTest extends TestCase
 
     public function test_search_matches_name_case_insensitively(): void
     {
-        $this->assertSame(['1010', '1020', '4095'], $this->listCodes($this->fetchAccountList(['search' => 'CaSh'])));
+        $this->assertSame(['1010', '1020', '4095', '5110'], $this->listCodes($this->fetchAccountList(['search' => 'CaSh'])));
     }
 
     public function test_search_requires_every_word(): void

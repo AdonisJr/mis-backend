@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Models\Assessment;
 use App\Models\AssessmentDiscount;
+use App\Models\BankDeposit;
+use App\Models\CashierCloseout;
 use App\Models\DiscountType;
 use App\Models\FeeItem;
 use App\Models\JournalEntry;
@@ -19,6 +21,14 @@ class BillingEntryBuilder
 
     public const PAYMENT_DESCRIPTION_FORMAT = 'Payment %s — %s';
 
+    public const CLOSEOUT_DESCRIPTION_FORMAT = 'Cash %s — %s, %s';
+
+    public const DEPOSIT_DESCRIPTION_FORMAT = 'Bank deposit %s — slip %s';
+
+    public const SHORT_WORD = 'short';
+
+    public const OVER_WORD = 'over';
+
     private const MONEY_SCALE = 2;
 
     private const GROSS_COLUMN_BY_CATEGORY = [
@@ -28,25 +38,36 @@ class BillingEntryBuilder
     ];
 
     /** An unsaved entry with its header fields; the lines come from buildLines(). */
-    public static function buildEntry(Assessment|Payment $record): JournalEntry
+    public static function buildEntry(Assessment|Payment|CashierCloseout|BankDeposit $record): JournalEntry
     {
         $entry = JournalEntry::buildForSource($record);
-        $isPayment = $record instanceof Payment;
-        $entry->forceFill([
-            'entry_date' => $isPayment ? $record->payment_date->toDateString() : $record->created_at->toDateString(),
-            'description' => $isPayment ? self::buildPaymentDescription($record) : self::buildAssessmentDescription($record),
-            'reference' => $isPayment ? $record->ar_number : null,
-        ]);
+        $entry->forceFill(self::buildHeader($record));
 
         return $entry;
     }
 
     /** @return list<array{purpose: string, debit: string, credit: string}> */
-    public static function buildLines(Assessment|Payment $record): array
+    public static function buildLines(Assessment|Payment|CashierCloseout|BankDeposit $record): array
     {
-        $purposeLines = $record instanceof Payment ? self::buildPaymentLines($record) : self::buildAssessmentLines($record);
+        $purposeLines = match ($record::class) {
+            Payment::class => self::buildPaymentLines($record),
+            CashierCloseout::class => self::buildCloseoutLines($record),
+            BankDeposit::class => self::buildDepositLines($record),
+            default => self::buildAssessmentLines($record),
+        };
 
         return array_values(array_filter($purposeLines, fn (array $line) => ! BigDecimal::of($line['debit'])->plus($line['credit'])->isZero()));
+    }
+
+    /** @return array{entry_date: string, description: string, reference: string|null} */
+    private static function buildHeader(Assessment|Payment|CashierCloseout|BankDeposit $record): array
+    {
+        return match ($record::class) {
+            Payment::class => ['entry_date' => $record->payment_date->toDateString(), 'description' => self::buildPaymentDescription($record), 'reference' => $record->ar_number],
+            CashierCloseout::class => ['entry_date' => $record->business_date->toDateString(), 'description' => self::buildCloseoutDescription($record), 'reference' => null],
+            BankDeposit::class => ['entry_date' => $record->deposit_date->toDateString(), 'description' => self::buildDepositDescription($record), 'reference' => $record->deposit_number],
+            default => ['entry_date' => $record->created_at->toDateString(), 'description' => self::buildAssessmentDescription($record), 'reference' => null],
+        };
     }
 
     /** @return list<array{purpose: string, debit: string, credit: string}> */
@@ -80,6 +101,26 @@ class BillingEntryBuilder
         ];
     }
 
+    /** @return list<array{purpose: string, debit: string, credit: string}> */
+    private static function buildCloseoutLines(CashierCloseout $closeout): array
+    {
+        $amount = BigDecimal::of($closeout->over_short)->abs();
+
+        if (BigDecimal::of($closeout->over_short)->isNegative()) {
+            return [self::buildDebitLine(PostingMapping::PURPOSE_CASH_SHORT_OVER, $amount), self::buildCreditLine(PostingMapping::PURPOSE_CASH_CASH, $amount)];
+        }
+
+        return [self::buildDebitLine(PostingMapping::PURPOSE_CASH_CASH, $amount), self::buildCreditLine(PostingMapping::PURPOSE_CASH_SHORT_OVER, $amount)];
+    }
+
+    /** @return list<array{purpose: string, debit: string, credit: string}> */
+    private static function buildDepositLines(BankDeposit $deposit): array
+    {
+        $amount = BigDecimal::of($deposit->amount);
+
+        return [self::buildDebitLine(PostingMapping::PURPOSE_CASH_IN_BANK, $amount), self::buildCreditLine(PostingMapping::PURPOSE_CASH_CASH, $amount)];
+    }
+
     /** @return array{purpose: string, debit: string, credit: string} */
     private static function buildDebitLine(string $purpose, BigDecimal $amount): array
     {
@@ -109,6 +150,18 @@ class BillingEntryBuilder
     private static function buildPaymentDescription(Payment $payment): string
     {
         return sprintf(self::PAYMENT_DESCRIPTION_FORMAT, $payment->ar_number, self::formatStudentName($payment->student));
+    }
+
+    private static function buildCloseoutDescription(CashierCloseout $closeout): string
+    {
+        $word = BigDecimal::of($closeout->over_short)->isNegative() ? self::SHORT_WORD : self::OVER_WORD;
+
+        return sprintf(self::CLOSEOUT_DESCRIPTION_FORMAT, $word, $closeout->cashier->name, $closeout->business_date->toDateString());
+    }
+
+    private static function buildDepositDescription(BankDeposit $deposit): string
+    {
+        return sprintf(self::DEPOSIT_DESCRIPTION_FORMAT, $deposit->deposit_number, $deposit->slip_reference);
     }
 
     private static function formatStudentName(Student $student): string

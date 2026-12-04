@@ -67,10 +67,19 @@ class AccountantAccessTest extends TestCase
         'PUT api/mis/posting-settings',
         'GET api/mis/unposted-events',
         'POST api/mis/unposted-events/post',
+        'GET api/mis/cashier-closeouts',
+        'GET api/mis/cashier-closeouts/{id}',
+        'PUT api/mis/cashier-closeouts/{id}/verify',
+        'PUT api/mis/cashier-closeouts/{id}/reopen',
+        'GET api/mis/bank-deposits',
+        'GET api/mis/bank-deposits/undeposited',
+        'GET api/mis/bank-deposits/{id}',
+        'POST api/mis/bank-deposits',
+        'PUT api/mis/bank-deposits/{id}/void',
     ];
 
     // every api/mis route except the session ones and the accountant routes; a new route the accountant can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 147;
+    private const CHECKED_ROUTE_COUNT = 151;
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -171,6 +180,15 @@ class AccountantAccessTest extends TestCase
         ];
 
         foreach ($readUris as $readUri) {
+            $this->sendAs($accountantToken, 'GET', self::MIS_URL.$readUri)->assertOk();
+        }
+    }
+
+    public function test_accountant_can_read_cash_control_routes(): void
+    {
+        $accountantToken = $this->createTokenFor($this->createAccountant());
+
+        foreach (['/cashier-closeouts', '/bank-deposits/undeposited', '/bank-deposits'] as $readUri) {
             $this->sendAs($accountantToken, 'GET', self::MIS_URL.$readUri)->assertOk();
         }
     }

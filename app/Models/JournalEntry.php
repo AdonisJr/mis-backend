@@ -43,9 +43,20 @@ class JournalEntry extends Model
 
     public const SOURCE_PAYMENT = 'payment';
 
-    public const BILLING_SOURCES = [self::SOURCE_ASSESSMENT, self::SOURCE_PAYMENT];
+    public const SOURCE_CASHIER_CLOSEOUT = 'cashier_closeout';
 
-    public const SOURCES = [self::SOURCE_MANUAL, self::SOURCE_ASSESSMENT, self::SOURCE_PAYMENT];
+    public const SOURCE_BANK_DEPOSIT = 'bank_deposit';
+
+    public const BILLING_SOURCES = [self::SOURCE_ASSESSMENT, self::SOURCE_PAYMENT, self::SOURCE_CASHIER_CLOSEOUT, self::SOURCE_BANK_DEPOSIT];
+
+    public const SOURCES = [self::SOURCE_MANUAL, ...self::BILLING_SOURCES];
+
+    public const SOURCE_BY_MODEL = [
+        Assessment::class => self::SOURCE_ASSESSMENT,
+        Payment::class => self::SOURCE_PAYMENT,
+        CashierCloseout::class => self::SOURCE_CASHIER_CLOSEOUT,
+        BankDeposit::class => self::SOURCE_BANK_DEPOSIT,
+    ];
 
     public const NUMBER_FORMAT = 'JV-%06d';
 
@@ -168,9 +179,9 @@ class JournalEntry extends Model
     }
 
     /** An unsaved entry carrying the billing record's three source fields. */
-    public static function buildForSource(Assessment|Payment $record): self
+    public static function buildForSource(Assessment|Payment|CashierCloseout|BankDeposit $record): self
     {
-        $sourceType = $record instanceof Payment ? self::SOURCE_PAYMENT : self::SOURCE_ASSESSMENT;
+        $sourceType = self::SOURCE_BY_MODEL[$record::class];
         $entry = new self;
         $entry->forceFill(['source' => $sourceType, 'source_type' => $sourceType, 'source_id' => $record->id]);
 
