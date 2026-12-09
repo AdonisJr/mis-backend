@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\SearchesPaginatedLists;
 use App\Http\Requests\ShowArAgingRequest;
 use App\Http\Requests\ShowAsOfReportRequest;
+use App\Http\Requests\ShowGovernmentReceivablesRequest;
 use App\Http\Requests\ShowIncomeStatementRequest;
 use App\Http\Requests\ShowTrialBalanceRequest;
 use App\Models\Assessment;
 use App\Support\ArAgingBuilder;
 use App\Support\BalanceSheetBuilder;
+use App\Support\GovernmentReceivablesBuilder;
 use App\Support\IncomeStatementBuilder;
 use App\Support\TrialBalanceBuilder;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,6 +52,15 @@ class FinancialReportController extends Controller
         $listedIds = $this->buildAgingListQuery($request)->pluck('assessments.id');
 
         return response()->json(['ar_aging' => (new ArAgingBuilder($asOf))->build($currentAssessments, $listedIds)]);
+    }
+
+    public function showGovernmentReceivables(ShowGovernmentReceivablesRequest $request): JsonResponse
+    {
+        $receivablesBuilder = new GovernmentReceivablesBuilder($request->validated('as_of'));
+        $schoolYearId = $request->filled('school_year_id') ? $request->integer('school_year_id') : null;
+        $discountTypeId = $request->filled('discount_type_id') ? $request->integer('discount_type_id') : null;
+
+        return response()->json(['government_receivables' => $receivablesBuilder->build($schoolYearId, $discountTypeId)]);
     }
 
     protected function getSearchColumns(): array

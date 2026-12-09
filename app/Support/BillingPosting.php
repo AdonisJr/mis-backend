@@ -6,6 +6,8 @@ use App\Http\Requests\StoreJournalEntryRequest;
 use App\Models\Assessment;
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
+use App\Models\GovernmentClaimLine;
+use App\Models\GovernmentCollection;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Payment;
@@ -74,6 +76,44 @@ class BillingPosting
         return $this->reverseOriginal($reversal);
     }
 
+    public function postCollection(GovernmentCollection $collection): bool
+    {
+        $this->lastFailureReason = null;
+
+        return $this->postRecord($collection);
+    }
+
+    public function reverseCollection(GovernmentCollection $collection): bool
+    {
+        $this->lastFailureReason = null;
+        $reversal = JournalEntry::buildForSource($collection);
+        $reversal->forceFill(['entry_date' => $collection->voided_at->toDateString(), 'reversal_reason' => $collection->void_reason]);
+
+        return $this->reverseOriginal($reversal);
+    }
+
+    /** A disallowance can be undone and made again, so only an unreversed original counts as already posted. */
+    public function postDisallowance(GovernmentClaimLine $line): bool
+    {
+        $this->lastFailureReason = null;
+        $hasLiveEntry = JournalEntry::originalsFor(JournalEntry::buildForSource($line))->whereNull('reversed_by_id')->exists();
+
+        if ($hasLiveEntry) {
+            return false;
+        }
+
+        return $this->postNewEntry($line);
+    }
+
+    public function reverseDisallowance(GovernmentClaimLine $line): bool
+    {
+        $this->lastFailureReason = null;
+        $reversal = JournalEntry::buildForSource($line);
+        $reversal->forceFill(['entry_date' => $line->disallow_undone_at->toDateString(), 'reversal_reason' => $line->disallow_undo_reason]);
+
+        return $this->reverseOriginal($reversal);
+    }
+
     public function reverseAssessment(Assessment $superseded): bool
     {
         $this->lastFailureReason = null;
@@ -99,12 +139,17 @@ class BillingPosting
         $this->postAssessment($replacement);
     }
 
-    private function postRecord(Assessment|Payment|CashierCloseout|BankDeposit $record): bool
+    private function postRecord(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): bool
     {
         if (JournalEntry::originalsFor(JournalEntry::buildForSource($record))->exists()) {
             return false;
         }
 
+        return $this->postNewEntry($record);
+    }
+
+    private function postNewEntry(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): bool
+    {
         $lineRows = $this->resolveLineRows($record);
 
         if ($lineRows === null) {
@@ -122,7 +167,7 @@ class BillingPosting
     }
 
     /** @return list<array<string, mixed>>|null */
-    private function resolveLineRows(Assessment|Payment|CashierCloseout|BankDeposit $record): ?array
+    private function resolveLineRows(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): ?array
     {
         $purposeLines = BillingEntryBuilder::buildLines($record);
         $accountsByPurpose = PostingMapping::applyRecordAccounts(PostingMapping::loadAccountsByPurpose(), $record);
@@ -158,7 +203,7 @@ class BillingPosting
     }
 
     /** @param  list<array<string, mixed>>  $lineRows */
-    private function saveAndPost(Assessment|Payment|CashierCloseout|BankDeposit $record, array $lineRows): JournalEntry
+    private function saveAndPost(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record, array $lineRows): JournalEntry
     {
         // built inside the closure so a retried transaction never re-saves a rolled-back model
         $entry = BillingEntryBuilder::buildEntry($record);

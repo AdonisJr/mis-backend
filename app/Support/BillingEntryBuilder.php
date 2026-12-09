@@ -8,6 +8,8 @@ use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
 use App\Models\DiscountType;
 use App\Models\FeeItem;
+use App\Models\GovernmentClaimLine;
+use App\Models\GovernmentCollection;
 use App\Models\JournalEntry;
 use App\Models\Payment;
 use App\Models\PaymentPlan;
@@ -25,6 +27,10 @@ class BillingEntryBuilder
 
     public const DEPOSIT_DESCRIPTION_FORMAT = 'Bank deposit %s — slip %s';
 
+    public const COLLECTION_DESCRIPTION_FORMAT = 'Government collection %s — %s';
+
+    public const DISALLOWANCE_DESCRIPTION_FORMAT = 'Government disallowance %s — %s';
+
     public const SHORT_WORD = 'short';
 
     public const OVER_WORD = 'over';
@@ -38,7 +44,7 @@ class BillingEntryBuilder
     ];
 
     /** An unsaved entry with its header fields; the lines come from buildLines(). */
-    public static function buildEntry(Assessment|Payment|CashierCloseout|BankDeposit $record): JournalEntry
+    public static function buildEntry(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): JournalEntry
     {
         $entry = JournalEntry::buildForSource($record);
         $entry->forceFill(self::buildHeader($record));
@@ -47,12 +53,14 @@ class BillingEntryBuilder
     }
 
     /** @return list<array{purpose: string, debit: string, credit: string}> */
-    public static function buildLines(Assessment|Payment|CashierCloseout|BankDeposit $record): array
+    public static function buildLines(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): array
     {
         $purposeLines = match ($record::class) {
             Payment::class => self::buildPaymentLines($record),
             CashierCloseout::class => self::buildCloseoutLines($record),
             BankDeposit::class => self::buildDepositLines($record),
+            GovernmentCollection::class => self::buildCollectionLines($record),
+            GovernmentClaimLine::class => self::buildDisallowanceLines($record),
             default => self::buildAssessmentLines($record),
         };
 
@@ -60,12 +68,14 @@ class BillingEntryBuilder
     }
 
     /** @return array{entry_date: string, description: string, reference: string|null} */
-    private static function buildHeader(Assessment|Payment|CashierCloseout|BankDeposit $record): array
+    private static function buildHeader(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): array
     {
         return match ($record::class) {
             Payment::class => ['entry_date' => $record->payment_date->toDateString(), 'description' => self::buildPaymentDescription($record), 'reference' => $record->ar_number],
             CashierCloseout::class => ['entry_date' => $record->business_date->toDateString(), 'description' => self::buildCloseoutDescription($record), 'reference' => null],
             BankDeposit::class => ['entry_date' => $record->deposit_date->toDateString(), 'description' => self::buildDepositDescription($record), 'reference' => $record->deposit_number],
+            GovernmentCollection::class => ['entry_date' => $record->collection_date->toDateString(), 'description' => self::buildCollectionDescription($record), 'reference' => $record->reference_no],
+            GovernmentClaimLine::class => ['entry_date' => $record->disallowed_at->toDateString(), 'description' => self::buildDisallowanceDescription($record), 'reference' => $record->claim->claim_number],
             default => ['entry_date' => $record->created_at->toDateString(), 'description' => self::buildAssessmentDescription($record), 'reference' => null],
         };
     }
@@ -121,6 +131,22 @@ class BillingEntryBuilder
         return [self::buildDebitLine(PostingMapping::PURPOSE_CASH_IN_BANK, $amount), self::buildCreditLine(PostingMapping::PURPOSE_CASH_CASH, $amount)];
     }
 
+    /** @return list<array{purpose: string, debit: string, credit: string}> */
+    private static function buildCollectionLines(GovernmentCollection $collection): array
+    {
+        $amount = BigDecimal::of($collection->amount);
+
+        return [self::buildDebitLine(PostingMapping::PURPOSE_CASH_IN_BANK, $amount), self::buildCreditLine(PostingMapping::PURPOSE_RECEIVABLE_GOVERNMENT, $amount)];
+    }
+
+    /** @return list<array{purpose: string, debit: string, credit: string}> */
+    private static function buildDisallowanceLines(GovernmentClaimLine $line): array
+    {
+        $amount = BigDecimal::of($line->claimed_amount);
+
+        return [self::buildDebitLine(PostingMapping::PURPOSE_GOVERNMENT_DISALLOWANCE, $amount), self::buildCreditLine(PostingMapping::PURPOSE_RECEIVABLE_GOVERNMENT, $amount)];
+    }
+
     /** @return array{purpose: string, debit: string, credit: string} */
     private static function buildDebitLine(string $purpose, BigDecimal $amount): array
     {
@@ -162,6 +188,16 @@ class BillingEntryBuilder
     private static function buildDepositDescription(BankDeposit $deposit): string
     {
         return sprintf(self::DEPOSIT_DESCRIPTION_FORMAT, $deposit->deposit_number, $deposit->slip_reference);
+    }
+
+    private static function buildCollectionDescription(GovernmentCollection $collection): string
+    {
+        return sprintf(self::COLLECTION_DESCRIPTION_FORMAT, $collection->claim->claim_number, $collection->reference_no);
+    }
+
+    private static function buildDisallowanceDescription(GovernmentClaimLine $line): string
+    {
+        return sprintf(self::DISALLOWANCE_DESCRIPTION_FORMAT, $line->claim->claim_number, self::formatStudentName($line->student));
     }
 
     private static function formatStudentName(Student $student): string

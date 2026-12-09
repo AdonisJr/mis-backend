@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\DiscountType;
 use App\Models\Payment;
 use App\Models\Role;
 use App\Models\User;
@@ -76,6 +77,19 @@ class AccountantAccessTest extends TestCase
         'GET api/mis/bank-deposits/{id}',
         'POST api/mis/bank-deposits',
         'PUT api/mis/bank-deposits/{id}/void',
+        'GET api/mis/government-claims/programs',
+        'GET api/mis/government-claims/eligible-students',
+        'GET api/mis/government-claims',
+        'GET api/mis/government-claims/{id}',
+        'POST api/mis/government-claims',
+        'PUT api/mis/government-claims/{id}/lines',
+        'PUT api/mis/government-claims/{id}/submit',
+        'PUT api/mis/government-claims/{id}/cancel',
+        'POST api/mis/government-claims/{id}/collections',
+        'PUT api/mis/government-collections/{id}/void',
+        'PUT api/mis/government-claim-lines/{id}/disallow',
+        'PUT api/mis/government-claim-lines/{id}/undo-disallowance',
+        'GET api/mis/reports/government-receivables',
     ];
 
     // every api/mis route except the session ones and the accountant routes; a new route the accountant can reach fails the 403 loop first
@@ -189,6 +203,17 @@ class AccountantAccessTest extends TestCase
         $accountantToken = $this->createTokenFor($this->createAccountant());
 
         foreach (['/cashier-closeouts', '/bank-deposits/undeposited', '/bank-deposits'] as $readUri) {
+            $this->sendAs($accountantToken, 'GET', self::MIS_URL.$readUri)->assertOk();
+        }
+    }
+
+    public function test_accountant_can_read_government_routes(): void
+    {
+        $accountantToken = $this->createTokenFor($this->createAccountant());
+        $discountType = DiscountType::factory()->government()->create();
+        $claimsQuery = http_build_query(['school_year_id' => $this->schoolYear->id, 'discount_type_id' => $discountType->id]);
+
+        foreach (['/government-claims/programs', '/government-claims', '/government-claims/eligible-students?'.$claimsQuery, '/reports/government-receivables'] as $readUri) {
             $this->sendAs($accountantToken, 'GET', self::MIS_URL.$readUri)->assertOk();
         }
     }

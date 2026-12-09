@@ -47,7 +47,20 @@ class JournalEntry extends Model
 
     public const SOURCE_BANK_DEPOSIT = 'bank_deposit';
 
-    public const BILLING_SOURCES = [self::SOURCE_ASSESSMENT, self::SOURCE_PAYMENT, self::SOURCE_CASHIER_CLOSEOUT, self::SOURCE_BANK_DEPOSIT];
+    public const SOURCE_GOVERNMENT_COLLECTION = 'government_collection';
+
+    public const SOURCE_GOVERNMENT_DISALLOWANCE = 'government_disallowance';
+
+    public const SOURCE_LINK_GOVERNMENT_CLAIM = 'government_claim';
+
+    public const BILLING_SOURCES = [
+        self::SOURCE_ASSESSMENT,
+        self::SOURCE_PAYMENT,
+        self::SOURCE_CASHIER_CLOSEOUT,
+        self::SOURCE_BANK_DEPOSIT,
+        self::SOURCE_GOVERNMENT_COLLECTION,
+        self::SOURCE_GOVERNMENT_DISALLOWANCE,
+    ];
 
     public const SOURCES = [self::SOURCE_MANUAL, ...self::BILLING_SOURCES];
 
@@ -56,6 +69,8 @@ class JournalEntry extends Model
         Payment::class => self::SOURCE_PAYMENT,
         CashierCloseout::class => self::SOURCE_CASHIER_CLOSEOUT,
         BankDeposit::class => self::SOURCE_BANK_DEPOSIT,
+        GovernmentCollection::class => self::SOURCE_GOVERNMENT_COLLECTION,
+        GovernmentClaimLine::class => self::SOURCE_GOVERNMENT_DISALLOWANCE,
     ];
 
     public const NUMBER_FORMAT = 'JV-%06d';
@@ -175,11 +190,16 @@ class JournalEntry extends Model
             return null;
         }
 
-        return ['type' => $this->source_type, 'id' => $this->source_id];
+        // the fe has a claim detail page only, so both government sources link to their claim
+        return match ($this->source_type) {
+            self::SOURCE_GOVERNMENT_COLLECTION => ['type' => self::SOURCE_LINK_GOVERNMENT_CLAIM, 'id' => (int) GovernmentCollection::whereKey($this->source_id)->value('government_claim_id')],
+            self::SOURCE_GOVERNMENT_DISALLOWANCE => ['type' => self::SOURCE_LINK_GOVERNMENT_CLAIM, 'id' => (int) GovernmentClaimLine::whereKey($this->source_id)->value('government_claim_id')],
+            default => ['type' => $this->source_type, 'id' => $this->source_id],
+        };
     }
 
     /** An unsaved entry carrying the billing record's three source fields. */
-    public static function buildForSource(Assessment|Payment|CashierCloseout|BankDeposit $record): self
+    public static function buildForSource(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): self
     {
         $sourceType = self::SOURCE_BY_MODEL[$record::class];
         $entry = new self;
