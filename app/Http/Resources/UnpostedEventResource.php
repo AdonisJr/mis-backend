@@ -6,6 +6,8 @@ use App\Http\Resources\Concerns\BuildsAssessmentSummaries;
 use App\Models\Assessment;
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
+use App\Models\GovernmentClaimLine;
+use App\Models\GovernmentCollection;
 use App\Models\Payment;
 use App\Support\UnpostedEventFinder;
 use Brick\Math\BigDecimal;
@@ -27,7 +29,7 @@ class UnpostedEventResource extends JsonResource
     public function toArray(Request $request): array
     {
         $record = $this->resource['record'];
-        $isStudentRecord = $record instanceof Assessment || $record instanceof Payment;
+        $isStudentRecord = $record instanceof Assessment || $record instanceof Payment || $record instanceof GovernmentClaimLine;
 
         return [
             'type' => $this->resource['type'],
@@ -40,12 +42,14 @@ class UnpostedEventResource extends JsonResource
         ];
     }
 
-    private function resolveAmount(Assessment|Payment|CashierCloseout|BankDeposit $record): string
+    private function resolveAmount(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): string
     {
         return match ($record::class) {
             Payment::class => $record->amount,
             CashierCloseout::class => (string) BigDecimal::of($record->over_short)->abs()->toScale(self::MONEY_SCALE),
             BankDeposit::class => $record->amount,
+            GovernmentCollection::class => $record->amount,
+            GovernmentClaimLine::class => $record->claimed_amount,
             default => $record->net_total,
         };
     }

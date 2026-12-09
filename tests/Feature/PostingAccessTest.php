@@ -71,7 +71,7 @@ class PostingAccessTest extends TestCase
     {
         $accountantToken = $this->createAccountantToken();
 
-        $this->sendAs($accountantToken, 'GET', self::POSTING_SETTINGS_URL)->assertOk()->assertJsonCount(14, 'posting_mappings');
+        $this->sendAs($accountantToken, 'GET', self::POSTING_SETTINGS_URL)->assertOk()->assertJsonCount(15, 'posting_mappings');
         $this->sendAs($accountantToken, 'PUT', self::POSTING_SETTINGS_URL, ['mappings' => ['ar_students' => $this->findAccountByCode('1200')->id]])->assertOk();
         $this->fetchUnposted($accountantToken)->assertOk()->assertJsonPath('meta.per_page', 15);
         $this->postPending($accountantToken)->assertOk()->assertJsonPath('posted_count', 0);

@@ -86,6 +86,41 @@ class CashierAccessTest extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideGovernmentRoutes(): array
+    {
+        return [
+            'programs' => ['GET', '/government-claims/programs'],
+            'eligible students' => ['GET', '/government-claims/eligible-students'],
+            'claims list' => ['GET', '/government-claims'],
+            'claim show' => ['GET', '/government-claims/{id}'],
+            'claim create' => ['POST', '/government-claims'],
+            'claim lines update' => ['PUT', '/government-claims/{id}/lines'],
+            'claim submit' => ['PUT', '/government-claims/{id}/submit'],
+            'claim cancel' => ['PUT', '/government-claims/{id}/cancel'],
+            'collection create' => ['POST', '/government-claims/{id}/collections'],
+            'collection void' => ['PUT', '/government-collections/{id}/void'],
+            'line disallow' => ['PUT', '/government-claim-lines/{id}/disallow'],
+            'line undo disallowance' => ['PUT', '/government-claim-lines/{id}/undo-disallowance'],
+            'report' => ['GET', '/reports/government-receivables'],
+        ];
+    }
+
+    #[DataProvider('provideGovernmentRoutes')]
+    public function test_cashier_gets_403_on_government_routes(string $method, string $uriPattern): void
+    {
+        $tables = ['government_claims', 'government_collections', 'journal_entries'];
+        $snapshot = array_map(fn (string $table) => DB::table($table)->orderBy('id')->get()->all(), $tables);
+
+        $this->sendAs($this->createCashierToken(), $method, self::MIS_URL.str_replace('{id}', '1', $uriPattern), ['reason' => 'x', 'void_reason' => 'x'])
+            ->assertForbidden()
+            ->assertExactJson(self::FORBIDDEN_BODY);
+
+        $this->assertEquals($snapshot, array_map(fn (string $table) => DB::table($table)->orderBy('id')->get()->all(), $tables));
+    }
+
     #[DataProvider('provideCashControlRoutes')]
     public function test_cashier_gets_403_on_cash_control_routes(string $method, string $uriPattern): void
     {

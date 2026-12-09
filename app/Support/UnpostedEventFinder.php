@@ -6,6 +6,8 @@ use App\Models\Account;
 use App\Models\Assessment;
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
+use App\Models\GovernmentClaimLine;
+use App\Models\GovernmentCollection;
 use App\Models\Payment;
 use App\Models\PostingMapping;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
@@ -33,6 +35,14 @@ class UnpostedEventFinder
 
     public const TYPE_BANK_DEPOSIT_VOID = 'bank_deposit_void';
 
+    public const TYPE_GOVERNMENT_COLLECTION = 'government_collection';
+
+    public const TYPE_GOVERNMENT_COLLECTION_VOID = 'government_collection_void';
+
+    public const TYPE_GOVERNMENT_DISALLOWANCE = 'government_disallowance';
+
+    public const TYPE_GOVERNMENT_DISALLOWANCE_UNDO = 'government_disallowance_undo';
+
     public const TYPE_ORDER = [
         self::TYPE_ASSESSMENT,
         self::TYPE_PAYMENT,
@@ -41,6 +51,10 @@ class UnpostedEventFinder
         self::TYPE_CLOSEOUT_OVER_SHORT,
         self::TYPE_BANK_DEPOSIT,
         self::TYPE_BANK_DEPOSIT_VOID,
+        self::TYPE_GOVERNMENT_COLLECTION,
+        self::TYPE_GOVERNMENT_COLLECTION_VOID,
+        self::TYPE_GOVERNMENT_DISALLOWANCE,
+        self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO,
     ];
 
     public const REASON_MAPPING_MISSING = 'mapping_missing';
@@ -70,7 +84,13 @@ class UnpostedEventFinder
 
     public const PAYMENT_EVENT_RELATIONS = ['student'];
 
-    private const REVERSAL_TYPES = [self::TYPE_PAYMENT_VOID, self::TYPE_ASSESSMENT_REVERSAL, self::TYPE_BANK_DEPOSIT_VOID];
+    private const REVERSAL_TYPES = [
+        self::TYPE_PAYMENT_VOID,
+        self::TYPE_ASSESSMENT_REVERSAL,
+        self::TYPE_BANK_DEPOSIT_VOID,
+        self::TYPE_GOVERNMENT_COLLECTION_VOID,
+        self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO,
+    ];
 
     private const DATE_COLUMN_BY_TYPE = [
         self::TYPE_ASSESSMENT => 'created_at',
@@ -80,6 +100,10 @@ class UnpostedEventFinder
         self::TYPE_CLOSEOUT_OVER_SHORT => 'business_date',
         self::TYPE_BANK_DEPOSIT => 'deposit_date',
         self::TYPE_BANK_DEPOSIT_VOID => 'voided_at',
+        self::TYPE_GOVERNMENT_COLLECTION => 'collection_date',
+        self::TYPE_GOVERNMENT_COLLECTION_VOID => 'voided_at',
+        self::TYPE_GOVERNMENT_DISALLOWANCE => 'disallowed_at',
+        self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => 'disallow_undone_at',
     ];
 
     public const MODEL_BY_TYPE = [
@@ -90,6 +114,10 @@ class UnpostedEventFinder
         self::TYPE_CLOSEOUT_OVER_SHORT => CashierCloseout::class,
         self::TYPE_BANK_DEPOSIT => BankDeposit::class,
         self::TYPE_BANK_DEPOSIT_VOID => BankDeposit::class,
+        self::TYPE_GOVERNMENT_COLLECTION => GovernmentCollection::class,
+        self::TYPE_GOVERNMENT_COLLECTION_VOID => GovernmentCollection::class,
+        self::TYPE_GOVERNMENT_DISALLOWANCE => GovernmentClaimLine::class,
+        self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => GovernmentClaimLine::class,
     ];
 
     public const RELATIONS_BY_MODEL = [
@@ -97,6 +125,8 @@ class UnpostedEventFinder
         Payment::class => self::PAYMENT_EVENT_RELATIONS,
         CashierCloseout::class => ['cashier'],
         BankDeposit::class => ['bankAccount'],
+        GovernmentCollection::class => ['bankAccount', 'claim'],
+        GovernmentClaimLine::class => ['student', 'claim'],
     ];
 
     /** @var Collection<string, Account|null> */
@@ -182,6 +212,15 @@ class UnpostedEventFinder
                 ->whereNotExists($this->buildOriginalQuery('bank_deposits', 'bank_deposit')),
             self::TYPE_BANK_DEPOSIT_VOID => BankDeposit::query()->voided()
                 ->whereExists($this->buildOriginalQuery('bank_deposits', 'bank_deposit')->whereNull('journal_entries.reversed_by_id')),
+            self::TYPE_GOVERNMENT_COLLECTION => GovernmentCollection::query()->valid()
+                ->whereNotExists($this->buildOriginalQuery('government_collections', 'government_collection')),
+            self::TYPE_GOVERNMENT_COLLECTION_VOID => GovernmentCollection::query()->voided()
+                ->whereExists($this->buildOriginalQuery('government_collections', 'government_collection')->whereNull('journal_entries.reversed_by_id')),
+            // a disallowance can be made again after an undo, so only an unreversed original counts as posted
+            self::TYPE_GOVERNMENT_DISALLOWANCE => GovernmentClaimLine::query()->where('government_claim_lines.status', GovernmentClaimLine::STATUS_DISALLOWED)
+                ->whereNotExists($this->buildOriginalQuery('government_claim_lines', 'government_disallowance')->whereNull('journal_entries.reversed_by_id')),
+            self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => GovernmentClaimLine::query()->where('government_claim_lines.status', '!=', GovernmentClaimLine::STATUS_DISALLOWED)
+                ->whereExists($this->buildOriginalQuery('government_claim_lines', 'government_disallowance')->whereNull('journal_entries.reversed_by_id')),
         };
     }
 

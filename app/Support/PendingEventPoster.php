@@ -4,6 +4,9 @@ namespace App\Support;
 
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
+use App\Models\GovernmentClaim;
+use App\Models\GovernmentClaimLine;
+use App\Models\GovernmentCollection;
 use App\Models\Payment;
 use App\Models\PostingMapping;
 use App\Models\Student;
@@ -103,6 +106,12 @@ class PendingEventPoster
             return;
         }
 
+        if (in_array($modelClass, [GovernmentCollection::class, GovernmentClaimLine::class], true)) {
+            $this->lockGovernmentRows($modelClass, $eventKey['id']);
+
+            return;
+        }
+
         // read unlocked, then lock student -> payment, the order PaymentController::recordWithinLock takes
         $studentId = $modelClass::whereKey($eventKey['id'])->value('student_id');
         Student::whereKey($studentId)->lockForUpdate()->first();
@@ -110,6 +119,14 @@ class PendingEventPoster
         if ($modelClass === Payment::class) {
             Payment::whereKey($eventKey['id'])->lockForUpdate()->first();
         }
+    }
+
+    /** Claim row first, then the record: the order every claim write takes. */
+    private function lockGovernmentRows(string $modelClass, int $recordId): void
+    {
+        $claimId = $modelClass::whereKey($recordId)->value('government_claim_id');
+        GovernmentClaim::whereKey($claimId)->lockForUpdate()->first();
+        $modelClass::whereKey($recordId)->lockForUpdate()->first();
     }
 
     private function dispatchPost(string $type, Model $record): bool
@@ -122,6 +139,10 @@ class PendingEventPoster
             UnpostedEventFinder::TYPE_CLOSEOUT_OVER_SHORT => $this->billingPosting->postCloseoutOverShort($record),
             UnpostedEventFinder::TYPE_BANK_DEPOSIT => $this->billingPosting->postDeposit($record),
             UnpostedEventFinder::TYPE_BANK_DEPOSIT_VOID => $this->billingPosting->reverseDeposit($record),
+            UnpostedEventFinder::TYPE_GOVERNMENT_COLLECTION => $this->billingPosting->postCollection($record),
+            UnpostedEventFinder::TYPE_GOVERNMENT_COLLECTION_VOID => $this->billingPosting->reverseCollection($record),
+            UnpostedEventFinder::TYPE_GOVERNMENT_DISALLOWANCE => $this->billingPosting->postDisallowance($record),
+            UnpostedEventFinder::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => $this->billingPosting->reverseDisallowance($record),
         };
     }
 

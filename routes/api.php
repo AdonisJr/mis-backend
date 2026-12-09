@@ -20,6 +20,9 @@ use App\Http\Controllers\FeeScheduleController;
 use App\Http\Controllers\FeeScheduleCopyController;
 use App\Http\Controllers\FinancialReportController;
 use App\Http\Controllers\GeneralLedgerController;
+use App\Http\Controllers\GovernmentClaimController;
+use App\Http\Controllers\GovernmentClaimLineController;
+use App\Http\Controllers\GovernmentCollectionController;
 use App\Http\Controllers\GradeLevelController;
 use App\Http\Controllers\GradingActivityController;
 use App\Http\Controllers\GradingScoreController;
@@ -217,6 +220,19 @@ Route::prefix('mis')->group(function () {
         Route::put('/posting-settings', [PostingSettingsController::class, 'updatePostingMappings']);
         Route::get('/unposted-events', [UnpostedEventController::class, 'listUnpostedEvents']);
         Route::post('/unposted-events/post', [UnpostedEventController::class, 'postPendingEvents']);
+        Route::get('/government-claims/programs', [GovernmentClaimController::class, 'listPrograms']);
+        Route::get('/government-claims/eligible-students', [GovernmentClaimController::class, 'listEligibleStudents']);
+        Route::get('/government-claims', [GovernmentClaimController::class, 'listClaims']);
+        Route::get('/government-claims/{id}', [GovernmentClaimController::class, 'showClaim'])->whereNumber('id');
+        Route::post('/government-claims', [GovernmentClaimController::class, 'createClaim']);
+        Route::put('/government-claims/{id}/lines', [GovernmentClaimController::class, 'updateClaimLines'])->whereNumber('id');
+        Route::put('/government-claims/{id}/submit', [GovernmentClaimController::class, 'submitClaim'])->whereNumber('id');
+        Route::put('/government-claims/{id}/cancel', [GovernmentClaimController::class, 'cancelClaim'])->whereNumber('id');
+        Route::post('/government-claims/{id}/collections', [GovernmentCollectionController::class, 'createCollection'])->whereNumber('id');
+        Route::put('/government-collections/{id}/void', [GovernmentCollectionController::class, 'voidCollection'])->whereNumber('id');
+        Route::put('/government-claim-lines/{id}/disallow', [GovernmentClaimLineController::class, 'disallowLine'])->whereNumber('id');
+        Route::put('/government-claim-lines/{id}/undo-disallowance', [GovernmentClaimLineController::class, 'undoDisallowance'])->whereNumber('id');
+        Route::get('/reports/government-receivables', [FinancialReportController::class, 'showGovernmentReceivables']);
     });
 
     Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::PAYMENT_WRITE_ROLES)])->group(function () {

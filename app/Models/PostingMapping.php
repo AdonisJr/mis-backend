@@ -41,6 +41,8 @@ class PostingMapping extends Model
 
     public const PURPOSE_CASH_IN_BANK = 'cash_in_bank';
 
+    public const PURPOSE_GOVERNMENT_DISALLOWANCE = 'government_disallowance';
+
     public const GROUP_RECEIVABLES = 'receivables';
 
     public const GROUP_REVENUE = 'revenue';
@@ -66,6 +68,7 @@ class PostingMapping extends Model
         self::PURPOSE_CASH_BANK_TRANSFER => ['label' => 'Cash – Bank transfer', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_ASSET],
         self::PURPOSE_CASH_SHORT_OVER => ['label' => 'Cash short and over', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_EXPENSE],
         self::PURPOSE_CASH_IN_BANK => ['label' => 'Cash in bank (deposits)', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_ASSET],
+        self::PURPOSE_GOVERNMENT_DISALLOWANCE => ['label' => 'Government subsidy disallowance', 'group' => self::GROUP_RECEIVABLES, 'account_type' => Account::TYPE_EXPENSE],
     ];
 
     public const PURPOSES = [
@@ -83,6 +86,7 @@ class PostingMapping extends Model
         self::PURPOSE_CASH_BANK_TRANSFER,
         self::PURPOSE_CASH_SHORT_OVER,
         self::PURPOSE_CASH_IN_BANK,
+        self::PURPOSE_GOVERNMENT_DISALLOWANCE,
     ];
 
     public const REVENUE_PURPOSE_BY_CATEGORY = [
@@ -130,14 +134,14 @@ class PostingMapping extends Model
     }
 
     /**
-     * A bank deposit posts to its own bank account instead of the mapped one.
+     * A bank deposit or a government collection posts to its own bank account instead of the mapped one.
      *
      * @param  Collection<string, Account|null>  $accountsByPurpose
      * @return Collection<string, Account|null>
      */
     public static function applyRecordAccounts(Collection $accountsByPurpose, Model $record): Collection
     {
-        if (! $record instanceof BankDeposit) {
+        if (! $record instanceof BankDeposit && ! $record instanceof GovernmentCollection) {
             return $accountsByPurpose;
         }
 

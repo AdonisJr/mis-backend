@@ -14,7 +14,7 @@ trait InteractsWithAccounts
 
     private const ACCOUNT_KEYS = ['id', 'code', 'name', 'type', 'subtype', 'is_contra', 'normal_balance', 'description', 'is_active', 'is_used', 'created_at', 'updated_at'];
 
-    private const SEEDED_ACCOUNT_COUNT = 34;
+    private const SEEDED_ACCOUNT_COUNT = 35;
 
     private const NEW_ACCOUNT_CODE = '1999';
 

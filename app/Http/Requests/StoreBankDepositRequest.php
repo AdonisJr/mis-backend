@@ -2,11 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesBankAccount;
 use App\Models\Account;
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
-use App\Models\PostingMapping;
-use App\Support\JournalPosting;
 use Brick\Math\BigDecimal;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -14,6 +13,8 @@ use Illuminate\Validation\Validator;
 
 class StoreBankDepositRequest extends FormRequest
 {
+    use ValidatesBankAccount;
+
     public const BANK_ACCOUNT_REQUIRED_MESSAGE = 'Choose a bank account: none is mapped to Cash in bank.';
 
     public const BANK_ACCOUNT_TYPE_MESSAGE = 'The bank account must be an asset account.';
@@ -34,15 +35,7 @@ class StoreBankDepositRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        if ($this->filled('bank_account_id')) {
-            return;
-        }
-
-        $mappedAccountId = PostingMapping::where('purpose', PostingMapping::PURPOSE_CASH_IN_BANK)->value('account_id');
-
-        if ($mappedAccountId !== null) {
-            $this->merge(['bank_account_id' => $mappedAccountId]);
-        }
+        $this->fillDefaultBankAccount();
     }
 
     /**
@@ -110,23 +103,6 @@ class StoreBankDepositRequest extends FormRequest
 
         if ($lineTotal->isZero()) {
             $validator->errors()->add($linePrefix.'amount', self::LINE_EMPTY_MESSAGE);
-        }
-    }
-
-    private function rejectUnfitBankAccount(Validator $validator): void
-    {
-        if ($validator->errors()->has('bank_account_id')) {
-            return;
-        }
-
-        $bankAccount = Account::find($this->integer('bank_account_id'));
-
-        if (! $bankAccount->is_active) {
-            $validator->errors()->add('bank_account_id', JournalPosting::ACCOUNT_INACTIVE_MESSAGE);
-        }
-
-        if ($bankAccount->type !== Account::TYPE_ASSET) {
-            $validator->errors()->add('bank_account_id', self::BANK_ACCOUNT_TYPE_MESSAGE);
         }
     }
 
