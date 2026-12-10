@@ -113,7 +113,7 @@ class AccountantAccessTest extends TestCase
     ];
 
     // every api/mis route except the session ones and the accountant routes; a new route the accountant can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 157;
+    private const CHECKED_ROUTE_COUNT = 170;
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -263,7 +263,7 @@ class AccountantAccessTest extends TestCase
             ->reject(fn ($route) => in_array($route->methods()[0].' '.$route->uri(), self::ACCOUNTANT_ROUTES, true));
 
         foreach ($checkedRoutes as $route) {
-            $this->sendAs($accountantToken, $route->methods()[0], '/'.str_replace('{notificationId}', self::NOTIFICATION_ID, str_replace(['{id}', '{quarter}', '{activityId}', '{parentId}'], '1', $route->uri())))
+            $this->sendAs($accountantToken, $route->methods()[0], '/'.str_replace('{notificationId}', self::NOTIFICATION_ID, str_replace(['{id}', '{quarter}', '{activityId}', '{parentId}', '{typeId}'], '1', $route->uri())))
                 ->assertForbidden()
                 ->assertExactJson(self::FORBIDDEN_BODY);
         }

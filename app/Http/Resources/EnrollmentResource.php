@@ -7,6 +7,15 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class EnrollmentResource extends JsonResource
 {
+    private ?int $incompleteRequirementsCount = null;
+
+    public function includeRequirementSummary(int $incompleteRequirementsCount): static
+    {
+        $this->incompleteRequirementsCount = $incompleteRequirementsCount;
+
+        return $this;
+    }
+
     /**
      * Transform the resource into an array.
      *
@@ -33,13 +42,19 @@ class EnrollmentResource extends JsonResource
 
     private function buildStudentSummary(): array
     {
-        return [
+        $studentSummary = [
             'id' => $this->student->id,
             'lrn' => $this->student->lrn,
             'first_name' => $this->student->first_name,
             'middle_name' => $this->student->middle_name,
             'last_name' => $this->student->last_name,
         ];
+
+        if ($this->incompleteRequirementsCount === null) {
+            return $studentSummary;
+        }
+
+        return [...$studentSummary, 'incomplete_requirements_count' => $this->incompleteRequirementsCount];
     }
 
     private function buildSectionSummary(): array

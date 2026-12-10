@@ -40,6 +40,7 @@ class StudentFactory extends Factory
             'guardian_name' => fake()->randomElement(self::FIRST_NAMES).' '.fake()->randomElement(self::LAST_NAMES),
             'guardian_relationship' => fake()->randomElement(self::GUARDIAN_RELATIONSHIPS),
             'guardian_contact' => fake()->numerify('09#########'),
+            'admission_type' => Student::ADMISSION_TYPE_NEW,
             'rfid' => null,
             'user_id' => null,
         ];
@@ -50,5 +51,15 @@ class StudentFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'rfid' => fake()->unique()->regexify(self::RFID_PATTERN),
         ]);
+    }
+
+    public function transferee(): static
+    {
+        return $this->state(fn (array $attributes) => ['admission_type' => Student::ADMISSION_TYPE_TRANSFEREE]);
+    }
+
+    public function returning(): static
+    {
+        return $this->state(fn (array $attributes) => ['admission_type' => Student::ADMISSION_TYPE_RETURNING]);
     }
 }

@@ -46,12 +46,12 @@ class TeacherAccessTest extends TestCase
         'GET api/mis/dashboard/attendance',
     ];
 
-    private const PLACEHOLDERS = ['{id}', '{quarter}', '{activityId}', '{parentId}'];
+    private const PLACEHOLDERS = ['{id}', '{quarter}', '{activityId}', '{parentId}', '{typeId}'];
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 
     // every api/mis route except the session ones and the teacher reads; a new route that teacher can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 218;
+    private const CHECKED_ROUTE_COUNT = 231;
 
     protected function setUp(): void
     {

@@ -46,7 +46,7 @@ class StudentCrudTest extends TestCase
     private const STUDENT_KEYS = [
         'id', 'lrn', 'first_name', 'middle_name', 'last_name', 'birth_date', 'gender',
         'address', 'contact', 'guardian_name', 'guardian_relationship', 'guardian_contact', 'rfid', 'current_enrollment',
-        'created_at', 'updated_at',
+        'created_at', 'updated_at', 'admission_type', 'incomplete_requirements_count',
     ];
 
     private const NULLABLE_COLUMNS = ['middle_name', 'address', 'contact', 'rfid', 'user_id', 'created_at', 'updated_at'];
@@ -54,7 +54,7 @@ class StudentCrudTest extends TestCase
     private const STUDENT_COLUMNS = [
         'id', 'lrn', 'first_name', 'middle_name', 'last_name', 'birth_date', 'gender',
         'address', 'contact', 'guardian_name', 'guardian_relationship', 'guardian_contact', 'rfid', 'user_id',
-        'created_at', 'updated_at',
+        'created_at', 'updated_at', 'admission_type',
     ];
 
     public function test_students_table_has_expected_columns(): void
@@ -63,7 +63,7 @@ class StudentCrudTest extends TestCase
         $this->assertSame('date', Schema::getColumnType('students', 'birth_date'));
 
         $nullableByColumn = collect(Schema::getColumns('students'))->pluck('nullable', 'name');
-        $this->assertCount(16, $nullableByColumn);
+        $this->assertCount(17, $nullableByColumn);
 
         foreach ($nullableByColumn as $columnName => $isNullable) {
             $this->assertSame(in_array($columnName, self::NULLABLE_COLUMNS, true), $isNullable, $columnName);

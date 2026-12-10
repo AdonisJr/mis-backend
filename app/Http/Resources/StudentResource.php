@@ -7,6 +7,15 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class StudentResource extends JsonResource
 {
+    private ?int $incompleteRequirementsCount = null;
+
+    public function includeRequirementSummary(int $incompleteRequirementsCount): static
+    {
+        $this->incompleteRequirementsCount = $incompleteRequirementsCount;
+
+        return $this;
+    }
+
     /**
      * Transform the resource into an array.
      *
@@ -31,6 +40,11 @@ class StudentResource extends JsonResource
             'current_enrollment' => $this->buildCurrentEnrollmentSummary(),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
+            // mergeWhen leaves the keys out entirely, so the scan body keeps its 16 keys
+            $this->mergeWhen($this->incompleteRequirementsCount !== null, fn () => [
+                'admission_type' => $this->admission_type,
+                'incomplete_requirements_count' => $this->incompleteRequirementsCount,
+            ]),
         ];
     }
 
