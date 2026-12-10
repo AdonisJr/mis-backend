@@ -49,6 +49,7 @@ class StoreStudentRequest extends FormRequest
             'guardian_name' => self::REQUIRED_TEXT_RULES,
             'guardian_relationship' => self::REQUIRED_TEXT_RULES,
             'guardian_contact' => self::REQUIRED_CONTACT_RULES,
+            'admission_type' => ['sometimes', 'string', Rule::in(Student::ADMISSION_TYPES)],
         ];
     }
 

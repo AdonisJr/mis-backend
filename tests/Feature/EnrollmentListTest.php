@@ -101,7 +101,7 @@ class EnrollmentListTest extends TestCase
                 'enrollments' => [
                     [
                         ...$this->buildEnrollmentColumns($jhsEnrollment),
-                        'student' => ['id' => $jhsEnrollment->student_id, 'lrn' => self::CARLO['lrn'], 'first_name' => 'Carlo', 'middle_name' => null, 'last_name' => 'Abad'],
+                        'student' => ['id' => $jhsEnrollment->student_id, 'lrn' => self::CARLO['lrn'], 'first_name' => 'Carlo', 'middle_name' => null, 'last_name' => 'Abad', 'incomplete_requirements_count' => 0],
                         'section' => [
                             'id' => $jhsSection->id,
                             'name' => 'A',
@@ -112,7 +112,7 @@ class EnrollmentListTest extends TestCase
                     ],
                     [
                         ...$this->buildEnrollmentColumns($shsEnrollment),
-                        'student' => ['id' => $shsEnrollment->student_id, 'lrn' => self::ANDREA['lrn'], 'first_name' => 'Andrea', 'middle_name' => 'Santos', 'last_name' => 'Dela Cruz'],
+                        'student' => ['id' => $shsEnrollment->student_id, 'lrn' => self::ANDREA['lrn'], 'first_name' => 'Andrea', 'middle_name' => 'Santos', 'last_name' => 'Dela Cruz', 'incomplete_requirements_count' => 0],
                         'section' => [
                             'id' => $shsSection->id,
                             'name' => 'STEM 11-A',

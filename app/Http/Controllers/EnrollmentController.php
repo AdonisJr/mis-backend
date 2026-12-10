@@ -11,6 +11,7 @@ use App\Http\Resources\EnrollmentResource;
 use App\Models\Enrollment;
 use App\Models\Section;
 use App\Models\Student;
+use App\Support\ApplicableRequirementFinder;
 use App\Support\PaymentHold;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -45,9 +46,10 @@ class EnrollmentController extends Controller
         $enrollmentQuery = $this->buildFilteredEnrollmentQuery($request);
         $this->applySearch($enrollmentQuery, (string) $request->validated('search'));
         $enrollmentPage = $enrollmentQuery->paginate();
+        $finder = new ApplicableRequirementFinder($enrollmentPage->getCollection()->pluck('student')->unique('id')->values());
 
         return response()->json([
-            'enrollments' => EnrollmentResource::collection($enrollmentPage->getCollection()),
+            'enrollments' => $enrollmentPage->getCollection()->map(fn (Enrollment $enrollment) => EnrollmentResource::make($enrollment)->includeRequirementSummary($finder->countIncomplete($enrollment->student))),
             'meta' => $this->buildPageMeta($enrollmentPage),
         ]);
     }

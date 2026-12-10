@@ -21,6 +21,14 @@ class Student extends Model
 
     public const PARENT_LINK_TABLE = 'parent_student';
 
+    public const ADMISSION_TYPE_NEW = 'new';
+
+    public const ADMISSION_TYPE_TRANSFEREE = 'transferee';
+
+    public const ADMISSION_TYPE_RETURNING = 'returning';
+
+    public const ADMISSION_TYPES = [self::ADMISSION_TYPE_NEW, self::ADMISSION_TYPE_TRANSFEREE, self::ADMISSION_TYPE_RETURNING];
+
     public const ACCOUNT_STATUS_NONE = 'none';
 
     public const ACCOUNT_STATUS_ACTIVE = 'active';
@@ -46,7 +54,15 @@ class Student extends Model
         'guardian_name',
         'guardian_relationship',
         'guardian_contact',
+        'admission_type',
     ];
+
+    /**
+     * The model's default values for attributes.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['admission_type' => self::ADMISSION_TYPE_NEW];
 
     /**
      * Get the attributes that should be cast.
@@ -130,6 +146,12 @@ class Student extends Model
     public function promissoryNotes(): HasMany
     {
         return $this->hasMany(PromissoryNote::class)->orderByDesc('id');
+    }
+
+    /** @return HasMany<StudentRequirement, $this> */
+    public function requirementRecords(): HasMany
+    {
+        return $this->hasMany(StudentRequirement::class);
     }
 
     /** @return HasMany<StudentAttendance, $this> */

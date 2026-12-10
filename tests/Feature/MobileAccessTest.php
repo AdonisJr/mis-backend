@@ -22,7 +22,7 @@ class MobileAccessTest extends TestCase
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 
     // every api/mis route except the two public logins and the eleven mobile routes
-    private const CHECKED_ROUTE_COUNT = 227;
+    private const CHECKED_ROUTE_COUNT = 240;
 
     private const MOBILE_ROUTES = [
         'GET api/mis/mobile/me',
@@ -74,7 +74,7 @@ class MobileAccessTest extends TestCase
 
         foreach ($checkedRoutes as $route) {
             $this->withToken($mobileToken)
-                ->json($route->methods()[0], '/'.str_replace(['{id}', '{quarter}', '{activityId}', '{parentId}'], '1', $route->uri()))
+                ->json($route->methods()[0], '/'.str_replace(['{id}', '{quarter}', '{activityId}', '{parentId}', '{typeId}'], '1', $route->uri()))
                 ->assertForbidden()
                 ->assertExactJson(self::FORBIDDEN_BODY);
         }

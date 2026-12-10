@@ -45,6 +45,8 @@ use App\Http\Controllers\ProgramController;
 use App\Http\Controllers\PromissoryNoteController;
 use App\Http\Controllers\PushTokenController;
 use App\Http\Controllers\ReportCardController;
+use App\Http\Controllers\RequirementReportController;
+use App\Http\Controllers\RequirementTypeController;
 use App\Http\Controllers\RfidController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\SchoolClassController;
@@ -56,6 +58,7 @@ use App\Http\Controllers\StudentAccountController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentDiscountController;
 use App\Http\Controllers\StudentParentController;
+use App\Http\Controllers\StudentRequirementController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TermController;
@@ -187,6 +190,19 @@ Route::prefix('mis')->group(function () {
         Route::get('/students/{id}/parents', [StudentParentController::class, 'listParents'])->whereNumber('id');
         Route::post('/students/{id}/parents', [StudentParentController::class, 'linkParent'])->whereNumber('id');
         Route::delete('/students/{id}/parents/{parentId}', [StudentParentController::class, 'unlinkParent'])->whereNumber(['id', 'parentId']);
+        Route::get('/requirement-types', [RequirementTypeController::class, 'listRequirementTypes']);
+        Route::get('/requirement-types/{id}', [RequirementTypeController::class, 'showRequirementType'])->whereNumber('id');
+        Route::post('/requirement-types', [RequirementTypeController::class, 'createRequirementType']);
+        Route::put('/requirement-types/{id}', [RequirementTypeController::class, 'updateRequirementType'])->whereNumber('id');
+        Route::put('/requirement-types/{id}/deactivate', [RequirementTypeController::class, 'deactivateRequirementType'])->whereNumber('id');
+        Route::put('/requirement-types/{id}/reactivate', [RequirementTypeController::class, 'reactivateRequirementType'])->whereNumber('id');
+        Route::delete('/requirement-types/{id}', [RequirementTypeController::class, 'deleteRequirementType'])->whereNumber('id');
+        Route::get('/students/{id}/requirements', [StudentRequirementController::class, 'listRequirements'])->whereNumber('id');
+        Route::put('/students/{id}/requirements/{typeId}', [StudentRequirementController::class, 'updateRequirement'])->whereNumber(['id', 'typeId']);
+        Route::post('/students/{id}/requirements/{typeId}/file', [StudentRequirementController::class, 'uploadRequirementFile'])->whereNumber(['id', 'typeId']);
+        Route::get('/students/{id}/requirements/{typeId}/file', [StudentRequirementController::class, 'showRequirementFile'])->whereNumber(['id', 'typeId']);
+        Route::delete('/students/{id}/requirements/{typeId}/file', [StudentRequirementController::class, 'deleteRequirementFile'])->whereNumber(['id', 'typeId']);
+        Route::get('/reports/missing-requirements', [RequirementReportController::class, 'showMissingRequirements']);
     });
 
     Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::BILLING_READ_ROLES)])->group(function () {

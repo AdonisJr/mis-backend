@@ -28,7 +28,7 @@ class StudentListTest extends TestCase
     private const STUDENT_KEYS = [
         'id', 'lrn', 'first_name', 'middle_name', 'last_name', 'birth_date', 'gender',
         'address', 'contact', 'guardian_name', 'guardian_relationship', 'guardian_contact', 'rfid', 'current_enrollment',
-        'created_at', 'updated_at',
+        'created_at', 'updated_at', 'admission_type', 'incomplete_requirements_count',
     ];
 
     private const ANDREA = [
@@ -144,6 +144,8 @@ class StudentListTest extends TestCase
                     'current_enrollment' => null,
                     'created_at' => $student->created_at->toJSON(),
                     'updated_at' => $student->updated_at->toJSON(),
+                    'admission_type' => 'new',
+                    'incomplete_requirements_count' => 0,
                 ]],
                 'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => self::PAGE_SIZE, 'total' => 1],
             ]);
