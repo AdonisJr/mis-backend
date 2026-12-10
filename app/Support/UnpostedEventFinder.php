@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Assessment;
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
+use App\Models\DisbursementVoucher;
 use App\Models\GovernmentClaimLine;
 use App\Models\GovernmentCollection;
 use App\Models\Payment;
@@ -43,6 +44,10 @@ class UnpostedEventFinder
 
     public const TYPE_GOVERNMENT_DISALLOWANCE_UNDO = 'government_disallowance_undo';
 
+    public const TYPE_DISBURSEMENT_VOUCHER = 'disbursement_voucher';
+
+    public const TYPE_DISBURSEMENT_VOUCHER_VOID = 'disbursement_voucher_void';
+
     public const TYPE_ORDER = [
         self::TYPE_ASSESSMENT,
         self::TYPE_PAYMENT,
@@ -55,6 +60,8 @@ class UnpostedEventFinder
         self::TYPE_GOVERNMENT_COLLECTION_VOID,
         self::TYPE_GOVERNMENT_DISALLOWANCE,
         self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO,
+        self::TYPE_DISBURSEMENT_VOUCHER,
+        self::TYPE_DISBURSEMENT_VOUCHER_VOID,
     ];
 
     public const REASON_MAPPING_MISSING = 'mapping_missing';
@@ -90,6 +97,7 @@ class UnpostedEventFinder
         self::TYPE_BANK_DEPOSIT_VOID,
         self::TYPE_GOVERNMENT_COLLECTION_VOID,
         self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO,
+        self::TYPE_DISBURSEMENT_VOUCHER_VOID,
     ];
 
     private const DATE_COLUMN_BY_TYPE = [
@@ -104,6 +112,8 @@ class UnpostedEventFinder
         self::TYPE_GOVERNMENT_COLLECTION_VOID => 'voided_at',
         self::TYPE_GOVERNMENT_DISALLOWANCE => 'disallowed_at',
         self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => 'disallow_undone_at',
+        self::TYPE_DISBURSEMENT_VOUCHER => 'release_date',
+        self::TYPE_DISBURSEMENT_VOUCHER_VOID => 'voided_at',
     ];
 
     public const MODEL_BY_TYPE = [
@@ -118,6 +128,8 @@ class UnpostedEventFinder
         self::TYPE_GOVERNMENT_COLLECTION_VOID => GovernmentCollection::class,
         self::TYPE_GOVERNMENT_DISALLOWANCE => GovernmentClaimLine::class,
         self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => GovernmentClaimLine::class,
+        self::TYPE_DISBURSEMENT_VOUCHER => DisbursementVoucher::class,
+        self::TYPE_DISBURSEMENT_VOUCHER_VOID => DisbursementVoucher::class,
     ];
 
     public const RELATIONS_BY_MODEL = [
@@ -127,6 +139,7 @@ class UnpostedEventFinder
         BankDeposit::class => ['bankAccount'],
         GovernmentCollection::class => ['bankAccount', 'claim'],
         GovernmentClaimLine::class => ['student', 'claim'],
+        DisbursementVoucher::class => ['payee', 'sourceAccount', 'lines.account'],
     ];
 
     /** @var Collection<string, Account|null> */
@@ -221,6 +234,10 @@ class UnpostedEventFinder
                 ->whereNotExists($this->buildOriginalQuery('government_claim_lines', 'government_disallowance')->whereNull('journal_entries.reversed_by_id')),
             self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => GovernmentClaimLine::query()->where('government_claim_lines.status', '!=', GovernmentClaimLine::STATUS_DISALLOWED)
                 ->whereExists($this->buildOriginalQuery('government_claim_lines', 'government_disallowance')->whereNull('journal_entries.reversed_by_id')),
+            self::TYPE_DISBURSEMENT_VOUCHER => DisbursementVoucher::query()->where('disbursement_vouchers.status', DisbursementVoucher::STATUS_RELEASED)
+                ->whereNotExists($this->buildOriginalQuery('disbursement_vouchers', 'disbursement_voucher')),
+            self::TYPE_DISBURSEMENT_VOUCHER_VOID => DisbursementVoucher::query()->where('disbursement_vouchers.status', DisbursementVoucher::STATUS_VOIDED)
+                ->whereExists($this->buildOriginalQuery('disbursement_vouchers', 'disbursement_voucher')->whereNull('journal_entries.reversed_by_id')),
         };
     }
 

@@ -90,10 +90,25 @@ class AccountantAccessTest extends TestCase
         'PUT api/mis/government-claim-lines/{id}/disallow',
         'PUT api/mis/government-claim-lines/{id}/undo-disallowance',
         'GET api/mis/reports/government-receivables',
+        'GET api/mis/payees',
+        'GET api/mis/payees/{id}',
+        'POST api/mis/payees',
+        'PUT api/mis/payees/{id}',
+        'PUT api/mis/payees/{id}/deactivate',
+        'PUT api/mis/payees/{id}/reactivate',
+        'DELETE api/mis/payees/{id}',
+        'GET api/mis/disbursement-vouchers',
+        'GET api/mis/disbursement-vouchers/{id}',
+        'POST api/mis/disbursement-vouchers',
+        'PUT api/mis/disbursement-vouchers/{id}',
+        'PUT api/mis/disbursement-vouchers/{id}/release',
+        'PUT api/mis/disbursement-vouchers/{id}/cancel',
+        'PUT api/mis/disbursement-vouchers/{id}/void',
+        'GET api/mis/reports/check-register',
     ];
 
     // every api/mis route except the session ones and the accountant routes; a new route the accountant can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 151;
+    private const CHECKED_ROUTE_COUNT = 152;
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -214,6 +229,15 @@ class AccountantAccessTest extends TestCase
         $claimsQuery = http_build_query(['school_year_id' => $this->schoolYear->id, 'discount_type_id' => $discountType->id]);
 
         foreach (['/government-claims/programs', '/government-claims', '/government-claims/eligible-students?'.$claimsQuery, '/reports/government-receivables'] as $readUri) {
+            $this->sendAs($accountantToken, 'GET', self::MIS_URL.$readUri)->assertOk();
+        }
+    }
+
+    public function test_accountant_can_read_disbursement_routes(): void
+    {
+        $accountantToken = $this->createTokenFor($this->createAccountant());
+
+        foreach (['/payees', '/disbursement-vouchers', '/reports/check-register'] as $readUri) {
             $this->sendAs($accountantToken, 'GET', self::MIS_URL.$readUri)->assertOk();
         }
     }

@@ -43,6 +43,12 @@ class PostingMapping extends Model
 
     public const PURPOSE_GOVERNMENT_DISALLOWANCE = 'government_disallowance';
 
+    public const PURPOSE_WITHHOLDING_TAX_PAYABLE = 'withholding_tax_payable';
+
+    public const VOUCHER_SOURCE_KEY = 'voucher_source';
+
+    public const VOUCHER_LINE_KEY_FORMAT = 'voucher_line_%d';
+
     public const GROUP_RECEIVABLES = 'receivables';
 
     public const GROUP_REVENUE = 'revenue';
@@ -69,6 +75,7 @@ class PostingMapping extends Model
         self::PURPOSE_CASH_SHORT_OVER => ['label' => 'Cash short and over', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_EXPENSE],
         self::PURPOSE_CASH_IN_BANK => ['label' => 'Cash in bank (deposits)', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_ASSET],
         self::PURPOSE_GOVERNMENT_DISALLOWANCE => ['label' => 'Government subsidy disallowance', 'group' => self::GROUP_RECEIVABLES, 'account_type' => Account::TYPE_EXPENSE],
+        self::PURPOSE_WITHHOLDING_TAX_PAYABLE => ['label' => 'Withholding taxes payable', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_LIABILITY],
     ];
 
     public const PURPOSES = [
@@ -87,6 +94,7 @@ class PostingMapping extends Model
         self::PURPOSE_CASH_SHORT_OVER,
         self::PURPOSE_CASH_IN_BANK,
         self::PURPOSE_GOVERNMENT_DISALLOWANCE,
+        self::PURPOSE_WITHHOLDING_TAX_PAYABLE,
     ];
 
     public const REVENUE_PURPOSE_BY_CATEGORY = [
@@ -134,19 +142,40 @@ class PostingMapping extends Model
     }
 
     /**
-     * A bank deposit or a government collection posts to its own bank account instead of the mapped one.
+     * A bank deposit or a government collection posts to its own bank account instead of the mapped one;
+     * a disbursement voucher adds its source account and one account key per line.
      *
      * @param  Collection<string, Account|null>  $accountsByPurpose
      * @return Collection<string, Account|null>
      */
     public static function applyRecordAccounts(Collection $accountsByPurpose, Model $record): Collection
     {
+        if ($record instanceof DisbursementVoucher) {
+            return self::buildVoucherAccounts($accountsByPurpose, $record);
+        }
+
         if (! $record instanceof BankDeposit && ! $record instanceof GovernmentCollection) {
             return $accountsByPurpose;
         }
 
         // collect(): an Eloquent collection would merge by model key and drop the purpose keys
         return collect($accountsByPurpose->all())->put(self::PURPOSE_CASH_IN_BANK, $record->bankAccount);
+    }
+
+    /**
+     * @param  Collection<string, Account|null>  $accountsByPurpose
+     * @return Collection<string, Account|null>
+     */
+    private static function buildVoucherAccounts(Collection $accountsByPurpose, DisbursementVoucher $voucher): Collection
+    {
+        // collect(): an Eloquent collection would merge by model key and drop the purpose keys
+        $voucherAccounts = collect($accountsByPurpose->all())->put(self::VOUCHER_SOURCE_KEY, $voucher->sourceAccount);
+
+        foreach ($voucher->lines as $line) {
+            $voucherAccounts->put(sprintf(self::VOUCHER_LINE_KEY_FORMAT, $line->id), $line->account);
+        }
+
+        return $voucherAccounts;
     }
 
     /** @return list<array<string, mixed>> */

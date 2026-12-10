@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\AccountController;
 use App\Models\Account;
+use App\Models\DisbursementVoucher;
+use App\Models\DisbursementVoucherLine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\Feature\Concerns\InteractsWithAccounts;
@@ -178,6 +181,41 @@ class AccountCrudTest extends TestCase
         $this->withToken($this->adminToken)->deleteJson(self::ACCOUNTS_URL.'/'.$cashAccount->id)->assertNoContent();
 
         $this->assertSame(self::SEEDED_ACCOUNT_COUNT - 1, Account::count());
+    }
+
+    public function test_account_used_only_on_a_voucher_line_cannot_be_deleted(): void
+    {
+        $lineAccount = Account::factory()->create();
+        $voucher = DisbursementVoucher::factory()->cancelled()->create();
+        DisbursementVoucherLine::factory()->create(['disbursement_voucher_id' => $voucher->id, 'account_id' => $lineAccount->id]);
+
+        $this->withToken($this->adminToken)->deleteJson(self::ACCOUNTS_URL.'/'.$lineAccount->id)
+            ->assertUnprocessable()
+            ->assertJsonPath('message', AccountController::USED_DELETE_MESSAGE);
+        $this->assertDatabaseHas('accounts', ['id' => $lineAccount->id]);
+        $this->assertTrue($lineAccount->isUsed());
+        $this->assertTrue($this->findListedAccount($lineAccount->id)['is_used']);
+    }
+
+    public function test_account_used_only_as_a_voucher_source_cannot_be_deleted(): void
+    {
+        $sourceAccount = Account::factory()->create();
+        DisbursementVoucher::factory()->cancelled()->create(['source_account_id' => $sourceAccount->id]);
+
+        $this->withToken($this->adminToken)->deleteJson(self::ACCOUNTS_URL.'/'.$sourceAccount->id)
+            ->assertUnprocessable()
+            ->assertJsonPath('message', AccountController::USED_DELETE_MESSAGE);
+        $this->assertDatabaseHas('accounts', ['id' => $sourceAccount->id]);
+        $this->assertTrue($sourceAccount->isUsed());
+        $this->assertTrue($this->findListedAccount($sourceAccount->id)['is_used']);
+    }
+
+    /** @return array<string, mixed> */
+    private function findListedAccount(int $accountId): array
+    {
+        $listedAccounts = $this->withToken($this->adminToken)->getJson(self::ACCOUNTS_URL.'?search='.Account::findOrFail($accountId)->code)->assertOk()->json('accounts');
+
+        return collect($listedAccounts)->firstWhere('id', $accountId);
     }
 
     public function test_delete_missing_returns_404(): void

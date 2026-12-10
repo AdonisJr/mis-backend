@@ -6,9 +6,11 @@ use App\Http\Resources\Concerns\BuildsAssessmentSummaries;
 use App\Models\Assessment;
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
+use App\Models\DisbursementVoucher;
 use App\Models\GovernmentClaimLine;
 use App\Models\GovernmentCollection;
 use App\Models\Payment;
+use App\Support\AccountBalanceCalculator;
 use App\Support\UnpostedEventFinder;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\Request;
@@ -42,9 +44,10 @@ class UnpostedEventResource extends JsonResource
         ];
     }
 
-    private function resolveAmount(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): string
+    private function resolveAmount(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): string
     {
         return match ($record::class) {
+            DisbursementVoucher::class => AccountBalanceCalculator::formatAmount($record->calculateGrossAmount()),
             Payment::class => $record->amount,
             CashierCloseout::class => (string) BigDecimal::of($record->over_short)->abs()->toScale(self::MONEY_SCALE),
             BankDeposit::class => $record->amount,

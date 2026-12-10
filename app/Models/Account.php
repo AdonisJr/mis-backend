@@ -57,6 +57,8 @@ class Account extends Model
 
     public const USED_FLAG_ATTRIBUTE = 'journal_lines_exists';
 
+    public const USED_FLAG_ATTRIBUTES = ['journal_lines_exists', 'disbursement_voucher_lines_exists', 'disbursement_voucher_sources_exists'];
+
     public const DEBIT_NORMAL_TYPES = [self::TYPE_ASSET, self::TYPE_EXPENSE];
 
     /**
@@ -99,6 +101,18 @@ class Account extends Model
         return $this->hasMany(JournalLine::class);
     }
 
+    /** @return HasMany<DisbursementVoucherLine, $this> */
+    public function disbursementVoucherLines(): HasMany
+    {
+        return $this->hasMany(DisbursementVoucherLine::class, 'account_id');
+    }
+
+    /** @return HasMany<DisbursementVoucher, $this> */
+    public function disbursementVoucherSources(): HasMany
+    {
+        return $this->hasMany(DisbursementVoucher::class, 'source_account_id');
+    }
+
     /** @return HasMany<PostingMapping, $this> */
     public function postingMappings(): HasMany
     {
@@ -118,12 +132,31 @@ class Account extends Model
 
     public function isUsed(): bool
     {
-        // listAccounts preloads the flag with withExists, so a list needs no query per row
+        // listAccounts preloads the flags with withExists, so a list needs no query per row
         if (array_key_exists(self::USED_FLAG_ATTRIBUTE, $this->attributes)) {
-            return (bool) $this->attributes[self::USED_FLAG_ATTRIBUTE];
+            return $this->hasPreloadedUsage();
         }
 
-        // the seed migration's down() runs after journal_lines is dropped
-        return Schema::hasTable('journal_lines') && $this->journalLines()->exists();
+        // the seed migration's down() runs after these tables are dropped
+        return $this->hasRowsIn('journal_lines', $this->journalLines())
+            || $this->hasRowsIn('disbursement_voucher_lines', $this->disbursementVoucherLines())
+            || $this->hasRowsIn('disbursement_vouchers', $this->disbursementVoucherSources());
+    }
+
+    /** @param HasMany<*, $this> $relation */
+    private function hasRowsIn(string $table, HasMany $relation): bool
+    {
+        return Schema::hasTable($table) && $relation->exists();
+    }
+
+    private function hasPreloadedUsage(): bool
+    {
+        foreach (self::USED_FLAG_ATTRIBUTES as $flagAttribute) {
+            if (! empty($this->attributes[$flagAttribute])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
