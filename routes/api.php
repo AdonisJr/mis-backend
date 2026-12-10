@@ -12,6 +12,7 @@ use App\Http\Controllers\ClassQuarterController;
 use App\Http\Controllers\ClassRecordController;
 use App\Http\Controllers\CurriculumCopyController;
 use App\Http\Controllers\CurriculumEntryController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DisbursementVoucherController;
 use App\Http\Controllers\DiscountTypeController;
 use App\Http\Controllers\EmployeeController;
@@ -276,6 +277,22 @@ Route::prefix('mis')->group(function () {
         Route::get('/bank-deposits/{id}', [BankDepositController::class, 'showDeposit'])->whereNumber('id');
         Route::post('/bank-deposits', [BankDepositController::class, 'createDeposit']);
         Route::put('/bank-deposits/{id}/void', [BankDepositController::class, 'voidDeposit'])->whereNumber('id');
+    });
+
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_ATTENDANCE_ROLES)])->group(function () {
+        Route::get('/dashboard/attendance', [DashboardController::class, 'showAttendance']);
+    });
+
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_ENROLLMENT_ROLES)])->group(function () {
+        Route::get('/dashboard/enrollment', [DashboardController::class, 'showEnrollment']);
+    });
+
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_COLLECTIONS_ROLES)])->group(function () {
+        Route::get('/dashboard/collections', [DashboardController::class, 'showCollections']);
+    });
+
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_ACCOUNTING_ROLES)])->group(function () {
+        Route::get('/dashboard/accounting', [DashboardController::class, 'showAccounting']);
     });
 
     Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN])->group(function () {

@@ -40,6 +40,15 @@ class Role extends Model
 
     public const CASH_CONTROL_ROLES = [self::ADMIN, self::ACCOUNTANT];
 
+    // teacher stays last for the route reachability test
+    public const DASHBOARD_ATTENDANCE_ROLES = [self::ADMIN, self::REGISTRAR, self::TEACHER];
+
+    public const DASHBOARD_ENROLLMENT_ROLES = [self::ADMIN, self::REGISTRAR];
+
+    public const DASHBOARD_COLLECTIONS_ROLES = [self::ADMIN, self::CASHIER, self::ACCOUNTANT];
+
+    public const DASHBOARD_ACCOUNTING_ROLES = [self::ADMIN, self::ACCOUNTANT];
+
     // assignable and session roles; the session group also holds the school-year, term and grade-level picker reads; teacher stays last for the route reachability test
     public const EMPLOYEE_ROLES = [self::ADMIN, self::REGISTRAR, self::CASHIER, self::ACCOUNTANT, self::TEACHER];
 

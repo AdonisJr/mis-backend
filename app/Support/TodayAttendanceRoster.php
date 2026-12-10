@@ -10,7 +10,7 @@ use Illuminate\Database\Query\JoinClause;
 
 class TodayAttendanceRoster
 {
-    /** @param array<string, mixed> $filters the validated Today input, `date` always set */
+    /** @param array<string, mixed> $filters the validated Today input, `date` always set; `section_ids` (dashboard teacher scope) optional */
     public function __construct(private readonly array $filters) {}
 
     /**
@@ -74,7 +74,9 @@ class TodayAttendanceRoster
                 ->on('student_attendances.student_id', '=', 'enrollments.student_id')
                 ->whereDate('student_attendances.date', $this->filters['date']))
             ->when($this->filters['grade_level_id'] ?? null, fn (Builder $query, $gradeLevelId) => $query->whereHas('section', fn (Builder $sectionQuery) => $sectionQuery->where('grade_level_id', $gradeLevelId)))
-            ->when($this->filters['section_id'] ?? null, fn (Builder $query, $sectionId) => $query->where('enrollments.section_id', $sectionId));
+            ->when($this->filters['section_id'] ?? null, fn (Builder $query, $sectionId) => $query->where('enrollments.section_id', $sectionId))
+            // an empty list matches no one, it never falls back to school-wide
+            ->when(array_key_exists('section_ids', $this->filters), fn (Builder $query) => $query->whereIn('enrollments.section_id', $this->filters['section_ids']));
 
         return self::applyActivePeriod($baseQuery);
     }
