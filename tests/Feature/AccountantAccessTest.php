@@ -105,10 +105,12 @@ class AccountantAccessTest extends TestCase
         'PUT api/mis/disbursement-vouchers/{id}/cancel',
         'PUT api/mis/disbursement-vouchers/{id}/void',
         'GET api/mis/reports/check-register',
+        'GET api/mis/dashboard/collections',
+        'GET api/mis/dashboard/accounting',
     ];
 
     // every api/mis route except the session ones and the accountant routes; a new route the accountant can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 152;
+    private const CHECKED_ROUTE_COUNT = 154;
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 
