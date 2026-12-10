@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\SearchesPaginatedLists;
 use App\Http\Requests\ShowArAgingRequest;
 use App\Http\Requests\ShowAsOfReportRequest;
+use App\Http\Requests\ShowCheckRegisterRequest;
 use App\Http\Requests\ShowGovernmentReceivablesRequest;
 use App\Http\Requests\ShowIncomeStatementRequest;
 use App\Http\Requests\ShowTrialBalanceRequest;
 use App\Models\Assessment;
 use App\Support\ArAgingBuilder;
 use App\Support\BalanceSheetBuilder;
+use App\Support\CheckRegisterBuilder;
 use App\Support\GovernmentReceivablesBuilder;
 use App\Support\IncomeStatementBuilder;
 use App\Support\TrialBalanceBuilder;
@@ -38,6 +40,15 @@ class FinancialReportController extends Controller
         $statementBuilder = new IncomeStatementBuilder($request->validated('from'), $request->validated('to'));
 
         return response()->json(['income_statement' => $statementBuilder->build()]);
+    }
+
+    public function showCheckRegister(ShowCheckRegisterRequest $request): JsonResponse
+    {
+        $registerBuilder = new CheckRegisterBuilder($request->validated('from'), $request->validated('to'));
+        $sourceAccountId = $request->filled('source_account_id') ? $request->integer('source_account_id') : null;
+        $paymentMethod = $request->filled('payment_method') ? $request->validated('payment_method') : null;
+
+        return response()->json(['check_register' => $registerBuilder->build($sourceAccountId, $paymentMethod)]);
     }
 
     public function showBalanceSheet(ShowAsOfReportRequest $request): JsonResponse

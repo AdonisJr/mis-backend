@@ -51,6 +51,8 @@ class JournalEntry extends Model
 
     public const SOURCE_GOVERNMENT_DISALLOWANCE = 'government_disallowance';
 
+    public const SOURCE_DISBURSEMENT_VOUCHER = 'disbursement_voucher';
+
     public const SOURCE_LINK_GOVERNMENT_CLAIM = 'government_claim';
 
     public const BILLING_SOURCES = [
@@ -60,6 +62,7 @@ class JournalEntry extends Model
         self::SOURCE_BANK_DEPOSIT,
         self::SOURCE_GOVERNMENT_COLLECTION,
         self::SOURCE_GOVERNMENT_DISALLOWANCE,
+        self::SOURCE_DISBURSEMENT_VOUCHER,
     ];
 
     public const SOURCES = [self::SOURCE_MANUAL, ...self::BILLING_SOURCES];
@@ -71,6 +74,7 @@ class JournalEntry extends Model
         BankDeposit::class => self::SOURCE_BANK_DEPOSIT,
         GovernmentCollection::class => self::SOURCE_GOVERNMENT_COLLECTION,
         GovernmentClaimLine::class => self::SOURCE_GOVERNMENT_DISALLOWANCE,
+        DisbursementVoucher::class => self::SOURCE_DISBURSEMENT_VOUCHER,
     ];
 
     public const NUMBER_FORMAT = 'JV-%06d';
@@ -199,7 +203,7 @@ class JournalEntry extends Model
     }
 
     /** An unsaved entry carrying the billing record's three source fields. */
-    public static function buildForSource(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): self
+    public static function buildForSource(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): self
     {
         $sourceType = self::SOURCE_BY_MODEL[$record::class];
         $entry = new self;

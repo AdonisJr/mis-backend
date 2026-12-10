@@ -6,6 +6,7 @@ use App\Models\Assessment;
 use App\Models\AssessmentDiscount;
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
+use App\Models\DisbursementVoucher;
 use App\Models\DiscountType;
 use App\Models\FeeItem;
 use App\Models\GovernmentClaimLine;
@@ -31,6 +32,8 @@ class BillingEntryBuilder
 
     public const DISALLOWANCE_DESCRIPTION_FORMAT = 'Government disallowance %s — %s';
 
+    public const VOUCHER_DESCRIPTION_FORMAT = 'Disbursement %s — %s';
+
     public const SHORT_WORD = 'short';
 
     public const OVER_WORD = 'over';
@@ -44,7 +47,7 @@ class BillingEntryBuilder
     ];
 
     /** An unsaved entry with its header fields; the lines come from buildLines(). */
-    public static function buildEntry(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): JournalEntry
+    public static function buildEntry(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): JournalEntry
     {
         $entry = JournalEntry::buildForSource($record);
         $entry->forceFill(self::buildHeader($record));
@@ -53,7 +56,7 @@ class BillingEntryBuilder
     }
 
     /** @return list<array{purpose: string, debit: string, credit: string}> */
-    public static function buildLines(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): array
+    public static function buildLines(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): array
     {
         $purposeLines = match ($record::class) {
             Payment::class => self::buildPaymentLines($record),
@@ -61,6 +64,7 @@ class BillingEntryBuilder
             BankDeposit::class => self::buildDepositLines($record),
             GovernmentCollection::class => self::buildCollectionLines($record),
             GovernmentClaimLine::class => self::buildDisallowanceLines($record),
+            DisbursementVoucher::class => self::buildVoucherLines($record),
             default => self::buildAssessmentLines($record),
         };
 
@@ -68,7 +72,7 @@ class BillingEntryBuilder
     }
 
     /** @return array{entry_date: string, description: string, reference: string|null} */
-    private static function buildHeader(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine $record): array
+    private static function buildHeader(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): array
     {
         return match ($record::class) {
             Payment::class => ['entry_date' => $record->payment_date->toDateString(), 'description' => self::buildPaymentDescription($record), 'reference' => $record->ar_number],
@@ -76,6 +80,7 @@ class BillingEntryBuilder
             BankDeposit::class => ['entry_date' => $record->deposit_date->toDateString(), 'description' => self::buildDepositDescription($record), 'reference' => $record->deposit_number],
             GovernmentCollection::class => ['entry_date' => $record->collection_date->toDateString(), 'description' => self::buildCollectionDescription($record), 'reference' => $record->reference_no],
             GovernmentClaimLine::class => ['entry_date' => $record->disallowed_at->toDateString(), 'description' => self::buildDisallowanceDescription($record), 'reference' => $record->claim->claim_number],
+            DisbursementVoucher::class => ['entry_date' => $record->release_date->toDateString(), 'description' => sprintf(self::VOUCHER_DESCRIPTION_FORMAT, $record->voucher_number, $record->payee->name), 'reference' => $record->voucher_number],
             default => ['entry_date' => $record->created_at->toDateString(), 'description' => self::buildAssessmentDescription($record), 'reference' => null],
         };
     }
@@ -145,6 +150,18 @@ class BillingEntryBuilder
         $amount = BigDecimal::of($line->claimed_amount);
 
         return [self::buildDebitLine(PostingMapping::PURPOSE_GOVERNMENT_DISALLOWANCE, $amount), self::buildCreditLine(PostingMapping::PURPOSE_RECEIVABLE_GOVERNMENT, $amount)];
+    }
+
+    /** @return list<array{purpose: string, debit: string, credit: string}> */
+    private static function buildVoucherLines(DisbursementVoucher $voucher): array
+    {
+        $debitLines = $voucher->lines->map(fn ($line) => self::buildDebitLine(sprintf(PostingMapping::VOUCHER_LINE_KEY_FORMAT, $line->id), BigDecimal::of($line->amount)))->all();
+
+        return [
+            ...$debitLines,
+            self::buildCreditLine(PostingMapping::PURPOSE_WITHHOLDING_TAX_PAYABLE, BigDecimal::of($voucher->withholding_tax_amount)),
+            self::buildCreditLine(PostingMapping::VOUCHER_SOURCE_KEY, $voucher->calculateNetAmount()),
+        ];
     }
 
     /** @return array{purpose: string, debit: string, credit: string} */

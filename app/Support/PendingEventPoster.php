@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
+use App\Models\DisbursementVoucher;
 use App\Models\GovernmentClaim;
 use App\Models\GovernmentClaimLine;
 use App\Models\GovernmentCollection;
@@ -100,7 +101,7 @@ class PendingEventPoster
     {
         $modelClass = UnpostedEventFinder::MODEL_BY_TYPE[$eventKey['type']];
 
-        if (in_array($modelClass, [CashierCloseout::class, BankDeposit::class], true)) {
+        if (in_array($modelClass, [CashierCloseout::class, BankDeposit::class, DisbursementVoucher::class], true)) {
             $modelClass::whereKey($eventKey['id'])->lockForUpdate()->first();
 
             return;
@@ -143,6 +144,8 @@ class PendingEventPoster
             UnpostedEventFinder::TYPE_GOVERNMENT_COLLECTION_VOID => $this->billingPosting->reverseCollection($record),
             UnpostedEventFinder::TYPE_GOVERNMENT_DISALLOWANCE => $this->billingPosting->postDisallowance($record),
             UnpostedEventFinder::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => $this->billingPosting->reverseDisallowance($record),
+            UnpostedEventFinder::TYPE_DISBURSEMENT_VOUCHER => $this->billingPosting->postVoucher($record),
+            UnpostedEventFinder::TYPE_DISBURSEMENT_VOUCHER_VOID => $this->billingPosting->reverseVoucher($record),
         };
     }
 

@@ -12,6 +12,7 @@ use App\Http\Controllers\ClassQuarterController;
 use App\Http\Controllers\ClassRecordController;
 use App\Http\Controllers\CurriculumCopyController;
 use App\Http\Controllers\CurriculumEntryController;
+use App\Http\Controllers\DisbursementVoucherController;
 use App\Http\Controllers\DiscountTypeController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EnrollmentController;
@@ -32,6 +33,7 @@ use App\Http\Controllers\MobileAuthController;
 use App\Http\Controllers\MobileGradeController;
 use App\Http\Controllers\MobileNotificationController;
 use App\Http\Controllers\ParentAccountController;
+use App\Http\Controllers\PayeeController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentHoldController;
 use App\Http\Controllers\PaymentPlanController;
@@ -233,6 +235,21 @@ Route::prefix('mis')->group(function () {
         Route::put('/government-claim-lines/{id}/disallow', [GovernmentClaimLineController::class, 'disallowLine'])->whereNumber('id');
         Route::put('/government-claim-lines/{id}/undo-disallowance', [GovernmentClaimLineController::class, 'undoDisallowance'])->whereNumber('id');
         Route::get('/reports/government-receivables', [FinancialReportController::class, 'showGovernmentReceivables']);
+        Route::get('/payees', [PayeeController::class, 'listPayees']);
+        Route::get('/payees/{id}', [PayeeController::class, 'showPayee'])->whereNumber('id');
+        Route::post('/payees', [PayeeController::class, 'createPayee']);
+        Route::put('/payees/{id}', [PayeeController::class, 'updatePayee'])->whereNumber('id');
+        Route::put('/payees/{id}/deactivate', [PayeeController::class, 'deactivatePayee'])->whereNumber('id');
+        Route::put('/payees/{id}/reactivate', [PayeeController::class, 'reactivatePayee'])->whereNumber('id');
+        Route::delete('/payees/{id}', [PayeeController::class, 'deletePayee'])->whereNumber('id');
+        Route::get('/disbursement-vouchers', [DisbursementVoucherController::class, 'listVouchers']);
+        Route::get('/disbursement-vouchers/{id}', [DisbursementVoucherController::class, 'showVoucher'])->whereNumber('id');
+        Route::post('/disbursement-vouchers', [DisbursementVoucherController::class, 'createVoucher']);
+        Route::put('/disbursement-vouchers/{id}', [DisbursementVoucherController::class, 'updateVoucher'])->whereNumber('id');
+        Route::put('/disbursement-vouchers/{id}/release', [DisbursementVoucherController::class, 'releaseVoucher'])->whereNumber('id');
+        Route::put('/disbursement-vouchers/{id}/cancel', [DisbursementVoucherController::class, 'cancelVoucher'])->whereNumber('id');
+        Route::put('/disbursement-vouchers/{id}/void', [DisbursementVoucherController::class, 'voidVoucher'])->whereNumber('id');
+        Route::get('/reports/check-register', [FinancialReportController::class, 'showCheckRegister']);
     });
 
     Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::PAYMENT_WRITE_ROLES)])->group(function () {
@@ -262,6 +279,7 @@ Route::prefix('mis')->group(function () {
     });
 
     Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN])->group(function () {
+        Route::put('/disbursement-vouchers/{id}/approve', [DisbursementVoucherController::class, 'approveVoucher'])->whereNumber('id');
         Route::put('/school-years/set-active/{id}', [SchoolYearController::class, 'setActiveSchoolYear'])->whereNumber('id');
         Route::post('/school-years', [SchoolYearController::class, 'createSchoolYear']);
         Route::put('/school-years/{id}', [SchoolYearController::class, 'updateSchoolYear'])->whereNumber('id');

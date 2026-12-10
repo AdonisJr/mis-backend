@@ -108,6 +108,44 @@ class CashierAccessTest extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideDisbursementRoutes(): array
+    {
+        return [
+            'payees list' => ['GET', '/payees'],
+            'payee show' => ['GET', '/payees/{id}'],
+            'payee create' => ['POST', '/payees'],
+            'payee update' => ['PUT', '/payees/{id}'],
+            'payee deactivate' => ['PUT', '/payees/{id}/deactivate'],
+            'payee reactivate' => ['PUT', '/payees/{id}/reactivate'],
+            'payee delete' => ['DELETE', '/payees/{id}'],
+            'vouchers list' => ['GET', '/disbursement-vouchers'],
+            'voucher show' => ['GET', '/disbursement-vouchers/{id}'],
+            'voucher create' => ['POST', '/disbursement-vouchers'],
+            'voucher update' => ['PUT', '/disbursement-vouchers/{id}'],
+            'voucher approve' => ['PUT', '/disbursement-vouchers/{id}/approve'],
+            'voucher release' => ['PUT', '/disbursement-vouchers/{id}/release'],
+            'voucher cancel' => ['PUT', '/disbursement-vouchers/{id}/cancel'],
+            'voucher void' => ['PUT', '/disbursement-vouchers/{id}/void'],
+            'check register' => ['GET', '/reports/check-register'],
+        ];
+    }
+
+    #[DataProvider('provideDisbursementRoutes')]
+    public function test_cashier_gets_403_on_disbursement_routes(string $method, string $uriPattern): void
+    {
+        $tables = ['payees', 'disbursement_vouchers', 'journal_entries'];
+        $snapshot = array_map(fn (string $table) => DB::table($table)->orderBy('id')->get()->all(), $tables);
+
+        $this->sendAs($this->createCashierToken(), $method, self::MIS_URL.str_replace('{id}', '1', $uriPattern), ['reason' => 'x', 'void_reason' => 'x'])
+            ->assertForbidden()
+            ->assertExactJson(self::FORBIDDEN_BODY);
+
+        $this->assertEquals($snapshot, array_map(fn (string $table) => DB::table($table)->orderBy('id')->get()->all(), $tables));
+    }
+
     #[DataProvider('provideGovernmentRoutes')]
     public function test_cashier_gets_403_on_government_routes(string $method, string $uriPattern): void
     {
