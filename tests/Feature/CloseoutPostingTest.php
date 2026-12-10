@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\JournalEntryController;
+use App\Models\AccountingPeriod;
 use App\Models\CashierCloseout;
 use App\Models\JournalEntry;
 use App\Models\PostingMapping;
@@ -60,6 +61,19 @@ class CloseoutPostingTest extends TestCase
 
         $this->assertSame(0, JournalEntry::where('source_type', JournalEntry::SOURCE_CASHIER_CLOSEOUT)->count());
         $this->fetchUnposted($this->adminToken)->assertOk()->assertJsonPath('meta.total', 0);
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_verify_in_a_closed_month_succeeds_and_leaves_the_event_unposted(): void
+    {
+        $this->payOnBusinessDay($this->cashierToken, '10.00');
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 8]);
+
+        $closeout = $this->createVerifiedCloseout($this->cashierToken, []);
+
+        $this->assertSame(CashierCloseout::STATUS_VERIFIED, $closeout->status);
+        $this->assertSame(0, JournalEntry::where('source_type', JournalEntry::SOURCE_CASHIER_CLOSEOUT)->count());
+        $this->fetchUnposted($this->adminToken)->assertOk()->assertJsonPath('unposted_events.0.reason', UnpostedEventFinder::REASON_PERIOD_CLOSED);
     }
 
     public function test_a_failed_verify_posting_leaves_the_event_unposted(): void

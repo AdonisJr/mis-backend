@@ -6,6 +6,7 @@ use App\Http\Controllers\BankDepositController;
 use App\Http\Controllers\JournalEntryController;
 use App\Http\Requests\StoreBankDepositRequest;
 use App\Models\Account;
+use App\Models\AccountingPeriod;
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
 use App\Models\JournalEntry;
@@ -273,6 +274,31 @@ class BankDepositTest extends TestCase
             [[UnpostedEventFinder::TYPE_BANK_DEPOSIT, $unpostedDepositId, null, '300.00', UnpostedEventFinder::REASON_MAPPING_MISSING], [UnpostedEventFinder::TYPE_BANK_DEPOSIT_VOID, $voidedDepositId, null, '200.00', UnpostedEventFinder::REASON_NOT_POSTED]],
             collect($events)->sortBy(fn (array $event) => array_search($event['type'], UnpostedEventFinder::TYPE_ORDER, true))->map(fn (array $event) => [$event['type'], $event['source_id'], $event['student'], $event['amount'], $event['reason']])->values()->all(),
         );
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_deposit_in_a_closed_month_succeeds_and_leaves_the_event_unposted(): void
+    {
+        $closeout = $this->makeCloseout('1000.00');
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 8]);
+
+        $depositId = $this->createDeposit([$this->buildLine($closeout, '300.00')])->assertCreated()->json('bank_deposit.id');
+
+        $this->assertNull(JournalEntry::where('source_type', JournalEntry::SOURCE_BANK_DEPOSIT)->first());
+        $this->assertSame([[UnpostedEventFinder::TYPE_BANK_DEPOSIT, $depositId, UnpostedEventFinder::REASON_PERIOD_CLOSED]], $this->listUnpostedBriefs());
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_void_in_a_closed_month_succeeds_and_leaves_the_reversal_unposted(): void
+    {
+        $closeout = $this->makeCloseout('1000.00');
+        $depositId = $this->createDeposit([$this->buildLine($closeout, '300.00')])->assertCreated()->json('bank_deposit.id');
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 8]);
+
+        $this->voidDeposit($depositId, 'Wrong slip')->assertOk()->assertJsonPath('bank_deposit.status', 'voided');
+
+        $this->assertNull($this->findSourceEntry(JournalEntry::SOURCE_BANK_DEPOSIT, $depositId)->reversed_by_id);
+        $this->assertSame([[UnpostedEventFinder::TYPE_BANK_DEPOSIT_VOID, $depositId, UnpostedEventFinder::REASON_PERIOD_CLOSED]], $this->listUnpostedBriefs());
     }
 
     public function test_deposit_entries_are_locked_and_link_to_their_source(): void

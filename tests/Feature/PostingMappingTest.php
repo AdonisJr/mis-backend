@@ -33,6 +33,7 @@ class PostingMappingTest extends TestCase
         'cash_in_bank' => '1020',
         'government_disallowance' => '5120',
         'withholding_tax_payable' => '2100',
+        'retained_earnings' => '3020',
     ];
 
     private Migration $seedMigration;
@@ -73,9 +74,9 @@ class PostingMappingTest extends TestCase
         return ['empty body' => [[]], 'unknown purpose' => [['mappings' => ['rent' => 1]]]];
     }
 
-    public function test_seed_inserts_sixteen_rows_with_the_default_codes(): void
+    public function test_seed_inserts_seventeen_rows_with_the_default_codes(): void
     {
-        $this->assertSame(16, PostingMapping::count());
+        $this->assertSame(17, PostingMapping::count());
 
         foreach (self::DEFAULT_CODES as $purpose => $code) {
             $this->assertSame($code, PostingMapping::where('purpose', $purpose)->firstOrFail()->account->code);
@@ -86,7 +87,7 @@ class PostingMappingTest extends TestCase
     {
         $this->seedMigration->up();
 
-        $this->assertSame(16, PostingMapping::count());
+        $this->assertSame(17, PostingMapping::count());
     }
 
     public function test_seed_rerun_skips_a_purpose_whose_code_is_missing(): void
@@ -107,7 +108,7 @@ class PostingMappingTest extends TestCase
 
         $this->seedMigration->up();
 
-        $this->assertSame(16, PostingMapping::count());
+        $this->assertSame(17, PostingMapping::count());
         $this->assertSame($editedAccount->id, PostingMapping::where('purpose', 'ar_students')->value('account_id'));
     }
 
@@ -118,14 +119,14 @@ class PostingMappingTest extends TestCase
 
         $this->seedMigration->down();
 
-        $this->assertSame(['ar_students', 'cash_short_over', 'cash_in_bank', 'government_disallowance', 'withholding_tax_payable'], PostingMapping::orderBy('id')->pluck('purpose')->all());
+        $this->assertSame(['ar_students', 'cash_short_over', 'cash_in_bank', 'government_disallowance', 'withholding_tax_payable', 'retained_earnings'], PostingMapping::orderBy('id')->pluck('purpose')->all());
     }
 
-    public function test_show_lists_sixteen_rows_in_catalog_order(): void
+    public function test_show_lists_seventeen_rows_in_catalog_order(): void
     {
         $mappingRows = $this->sendAs($this->adminToken, 'GET', self::POSTING_SETTINGS_URL)->assertOk()->json('posting_mappings');
 
-        $this->assertCount(16, $mappingRows);
+        $this->assertCount(17, $mappingRows);
         $this->assertSame(PostingMapping::PURPOSES, array_column($mappingRows, 'purpose'));
 
         foreach ($mappingRows as $mappingRow) {
@@ -158,7 +159,7 @@ class PostingMappingTest extends TestCase
             ->assertJsonPath('posting_mappings.1.account.code', '1110');
 
         $this->assertSame($newAccount->id, PostingMapping::where('purpose', 'ar_students')->value('account_id'));
-        $this->assertSame(16, PostingMapping::count());
+        $this->assertSame(17, PostingMapping::count());
     }
 
     public function test_update_changes_many_purposes_and_maps_an_unmapped_one(): void
@@ -173,7 +174,7 @@ class PostingMappingTest extends TestCase
             'cash_cash' => $assetAccount->id,
         ]])->assertOk()->assertJsonPath('posting_mappings.4.account.code', '4100');
 
-        $this->assertSame(16, PostingMapping::count());
+        $this->assertSame(17, PostingMapping::count());
         $this->assertSame($assetAccount->id, PostingMapping::where('purpose', 'cash_cash')->value('account_id'));
     }
 

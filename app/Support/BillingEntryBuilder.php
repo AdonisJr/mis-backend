@@ -40,6 +40,16 @@ class BillingEntryBuilder
 
     private const MONEY_SCALE = 2;
 
+    private const ENTRY_DATE_COLUMN_BY_MODEL = [
+        Payment::class => 'payment_date',
+        CashierCloseout::class => 'business_date',
+        BankDeposit::class => 'deposit_date',
+        GovernmentCollection::class => 'collection_date',
+        GovernmentClaimLine::class => 'disallowed_at',
+        DisbursementVoucher::class => 'release_date',
+        Assessment::class => 'created_at',
+    ];
+
     private const GROSS_COLUMN_BY_CATEGORY = [
         FeeItem::CATEGORY_TUITION => 'gross_tuition',
         FeeItem::CATEGORY_MISCELLANEOUS => 'gross_miscellaneous',
@@ -53,6 +63,11 @@ class BillingEntryBuilder
         $entry->forceFill(self::buildHeader($record));
 
         return $entry;
+    }
+
+    public static function resolveEntryDate(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): string
+    {
+        return $record->{self::ENTRY_DATE_COLUMN_BY_MODEL[$record::class]}->toDateString();
     }
 
     /** @return list<array{purpose: string, debit: string, credit: string}> */
@@ -75,13 +90,13 @@ class BillingEntryBuilder
     private static function buildHeader(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): array
     {
         return match ($record::class) {
-            Payment::class => ['entry_date' => $record->payment_date->toDateString(), 'description' => self::buildPaymentDescription($record), 'reference' => $record->ar_number],
-            CashierCloseout::class => ['entry_date' => $record->business_date->toDateString(), 'description' => self::buildCloseoutDescription($record), 'reference' => null],
-            BankDeposit::class => ['entry_date' => $record->deposit_date->toDateString(), 'description' => self::buildDepositDescription($record), 'reference' => $record->deposit_number],
-            GovernmentCollection::class => ['entry_date' => $record->collection_date->toDateString(), 'description' => self::buildCollectionDescription($record), 'reference' => $record->reference_no],
-            GovernmentClaimLine::class => ['entry_date' => $record->disallowed_at->toDateString(), 'description' => self::buildDisallowanceDescription($record), 'reference' => $record->claim->claim_number],
-            DisbursementVoucher::class => ['entry_date' => $record->release_date->toDateString(), 'description' => sprintf(self::VOUCHER_DESCRIPTION_FORMAT, $record->voucher_number, $record->payee->name), 'reference' => $record->voucher_number],
-            default => ['entry_date' => $record->created_at->toDateString(), 'description' => self::buildAssessmentDescription($record), 'reference' => null],
+            Payment::class => ['entry_date' => self::resolveEntryDate($record), 'description' => self::buildPaymentDescription($record), 'reference' => $record->ar_number],
+            CashierCloseout::class => ['entry_date' => self::resolveEntryDate($record), 'description' => self::buildCloseoutDescription($record), 'reference' => null],
+            BankDeposit::class => ['entry_date' => self::resolveEntryDate($record), 'description' => self::buildDepositDescription($record), 'reference' => $record->deposit_number],
+            GovernmentCollection::class => ['entry_date' => self::resolveEntryDate($record), 'description' => self::buildCollectionDescription($record), 'reference' => $record->reference_no],
+            GovernmentClaimLine::class => ['entry_date' => self::resolveEntryDate($record), 'description' => self::buildDisallowanceDescription($record), 'reference' => $record->claim->claim_number],
+            DisbursementVoucher::class => ['entry_date' => self::resolveEntryDate($record), 'description' => sprintf(self::VOUCHER_DESCRIPTION_FORMAT, $record->voucher_number, $record->payee->name), 'reference' => $record->voucher_number],
+            default => ['entry_date' => self::resolveEntryDate($record), 'description' => self::buildAssessmentDescription($record), 'reference' => null],
         };
     }
 

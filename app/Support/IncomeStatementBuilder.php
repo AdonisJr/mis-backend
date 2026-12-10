@@ -20,7 +20,7 @@ class IncomeStatementBuilder
     public function build(): array
     {
         $this->accounts = Account::orderBy('code')->get();
-        $this->netDebits = AccountBalanceCalculator::sumNetDebitsByAccount($this->from, $this->to);
+        $this->netDebits = AccountBalanceCalculator::sumNetDebitsWithoutClosing($this->from, $this->to);
         $revenue = $this->buildSectionFor(Account::SUBTYPE_OPERATING_REVENUE, false);
         $contraRevenue = $this->buildSectionFor(Account::SUBTYPE_OPERATING_REVENUE, true);
         $otherIncome = $this->buildSectionFor(Account::SUBTYPE_OTHER_INCOME, null);

@@ -105,12 +105,15 @@ class AccountantAccessTest extends TestCase
         'PUT api/mis/disbursement-vouchers/{id}/cancel',
         'PUT api/mis/disbursement-vouchers/{id}/void',
         'GET api/mis/reports/check-register',
+        'GET api/mis/accounting-periods',
+        'POST api/mis/accounting-periods/close',
+        'POST api/mis/year-end-closes/prepare',
         'GET api/mis/dashboard/collections',
         'GET api/mis/dashboard/accounting',
     ];
 
     // every api/mis route except the session ones and the accountant routes; a new route the accountant can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 154;
+    private const CHECKED_ROUTE_COUNT = 157;
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -233,6 +236,13 @@ class AccountantAccessTest extends TestCase
         foreach (['/government-claims/programs', '/government-claims', '/government-claims/eligible-students?'.$claimsQuery, '/reports/government-receivables'] as $readUri) {
             $this->sendAs($accountantToken, 'GET', self::MIS_URL.$readUri)->assertOk();
         }
+    }
+
+    public function test_accountant_can_read_accounting_periods(): void
+    {
+        $accountantToken = $this->createTokenFor($this->createAccountant());
+
+        $this->sendAs($accountantToken, 'GET', self::MIS_URL.'/accounting-periods')->assertOk();
     }
 
     public function test_accountant_can_read_disbursement_routes(): void

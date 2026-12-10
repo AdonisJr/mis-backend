@@ -12,6 +12,7 @@ use App\Http\Resources\JournalEntryRowResource;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Support\JournalPosting;
+use App\Support\PeriodLock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,8 @@ class JournalEntryController extends Controller
     public const POSTED_LOCKED_MESSAGE = 'Posted entries cannot be changed. Reverse it instead.';
 
     public const BILLING_LOCKED_MESSAGE = 'System entries change only through their source: void the payment, deposit, collection or disbursement voucher, undo the disallowance, re-assess, or post a correcting entry.';
+
+    public const YEAR_END_LOCKED_MESSAGE = 'Year-end closing entries change only through the year-end close: undo it instead.';
 
     private const SEARCH_COLUMNS = ['number', 'description', 'reference'];
 
@@ -85,7 +88,7 @@ class JournalEntryController extends Controller
     public function reverseJournalEntry(ReverseJournalEntryRequest $request, int $id): JsonResponse
     {
         $original = JournalEntry::findOrFail($id);
-        $this->rejectBillingEntry($original);
+        $this->rejectSystemEntry($original);
         $reversal = new JournalEntry;
         $reversal->forceFill([
             'entry_date' => $request->validated('date'),
@@ -134,6 +137,7 @@ class JournalEntryController extends Controller
     private function replaceDraft(UpdateJournalEntryRequest $request, int $id): JournalEntry
     {
         $entry = $this->lockEditableDraft($id);
+        PeriodLock::rejectClosedDate($entry->entry_date->toDateString(), PeriodLock::ENTRY_DATE_KEY);
         $entry->update($request->safe()->only(self::HEADER_FIELDS));
         JournalLine::where('journal_entry_id', $id)->delete();
         $entry->lines()->createMany(JournalLine::buildRows($request->validated('lines')));
@@ -146,7 +150,7 @@ class JournalEntryController extends Controller
     {
         // re-read under the lock: another tab may have posted this row meanwhile
         $entry = JournalEntry::lockForUpdate()->findOrFail($id);
-        $this->rejectBillingEntry($entry);
+        $this->rejectSystemEntry($entry);
 
         if ($entry->isPosted()) {
             throw ValidationException::withMessages([JournalPosting::ENTRY_ERROR_KEY => self::POSTED_LOCKED_MESSAGE]);
@@ -155,12 +159,18 @@ class JournalEntryController extends Controller
         return $entry;
     }
 
-    private function rejectBillingEntry(JournalEntry $entry): void
+    private function rejectSystemEntry(JournalEntry $entry): void
     {
-        if (! $entry->isBillingSourced()) {
+        $lockedMessage = match (true) {
+            $entry->isBillingSourced() => self::BILLING_LOCKED_MESSAGE,
+            $entry->isYearEndClose() => self::YEAR_END_LOCKED_MESSAGE,
+            default => null,
+        };
+
+        if ($lockedMessage === null) {
             return;
         }
 
-        throw ValidationException::withMessages([JournalPosting::ENTRY_ERROR_KEY => self::BILLING_LOCKED_MESSAGE]);
+        throw ValidationException::withMessages([JournalPosting::ENTRY_ERROR_KEY => $lockedMessage]);
     }
 }

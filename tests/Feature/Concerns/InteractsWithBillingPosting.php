@@ -85,6 +85,15 @@ trait InteractsWithBillingPosting
         return $this->sendAs($token, 'GET', self::UNPOSTED_EVENTS_URL.'?page='.$page);
     }
 
+    /** @return list<array{string, int, string}> type, source id and reason of every unposted event */
+    private function listUnpostedBriefs(): array
+    {
+        return array_map(
+            fn (array $event) => [$event['type'], $event['source_id'], $event['reason']],
+            $this->fetchUnposted($this->adminToken)->assertOk()->json('unposted_events'),
+        );
+    }
+
     private function postPending(string $token): TestResponse
     {
         return $this->sendAs($token, 'POST', self::UNPOSTED_EVENTS_URL.'/post');

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AccountingPeriod;
 use App\Models\Assessment;
 use App\Models\DiscountType;
 use App\Models\FeeItem;
@@ -12,6 +13,7 @@ use App\Models\PostingMapping;
 use App\Models\Student;
 use App\Models\StudentDiscount;
 use App\Support\BillingPosting;
+use App\Support\UnpostedEventFinder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
@@ -123,6 +125,32 @@ class ReassessPostingTest extends TestCase
         $this->assertSame('2030-07-10', $reversal->entry_date->toDateString());
         $this->assertSame(self::ASSESSED_ON, $this->findOriginalEntry($first)->entry_date->toDateString());
         $this->assertSame('2030-07-10', $this->findOriginalEntry(Assessment::current()->firstOrFail())->entry_date->toDateString());
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_reassess_in_a_closed_month_succeeds_and_leaves_both_events_unposted(): void
+    {
+        $first = Assessment::findOrFail($this->assessStudent($this->student, $this->paymentPlan)['id']);
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 7]);
+
+        $this->postReassess($first->id, $this->createCashPlan(['name' => 'Cash again']))->assertSuccessful();
+
+        $this->assertSame(1, JournalEntry::count());
+        $this->assertNull($this->findOriginalEntry($first)->reversed_by_id);
+        $this->assertSame([UnpostedEventFinder::REASON_PERIOD_CLOSED, UnpostedEventFinder::REASON_PERIOD_CLOSED], array_column($this->fetchUnposted($this->adminToken)->json('unposted_events'), 'reason'));
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_discount_reassess_in_a_closed_month_succeeds_and_leaves_both_events_unposted(): void
+    {
+        $first = Assessment::findOrFail($this->assessStudent($this->student, $this->paymentPlan)['id']);
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 7]);
+
+        $this->postAssignment([...$this->buildAssignmentPayload($this->student, $this->discountType), 'reassess' => true])->assertCreated();
+
+        $this->assertSame(1, JournalEntry::count());
+        $this->assertNull($this->findOriginalEntry($first)->reversed_by_id);
+        $this->assertSame([UnpostedEventFinder::REASON_PERIOD_CLOSED, UnpostedEventFinder::REASON_PERIOD_CLOSED], array_column($this->fetchUnposted($this->adminToken)->json('unposted_events'), 'reason'));
     }
 
     private function deleteAssignment(StudentDiscount $studentDiscount): TestResponse

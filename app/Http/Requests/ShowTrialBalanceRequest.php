@@ -19,6 +19,7 @@ class ShowTrialBalanceRequest extends ShowAsOfReportRequest
             ...parent::rules(),
             'type' => ['nullable', Rule::in(Account::TYPES)],
             'include_zero' => ['nullable', 'boolean'],
+            'exclude_closing' => ['nullable', 'boolean'],
         ];
     }
 }

@@ -44,6 +44,7 @@ class JournalPosting
     private static function postWithinLock(int $entryId, User $poster): JournalEntry
     {
         $entry = self::lockDraft($entryId);
+        self::rejectClosedPeriod($entry);
         self::rejectBadLineCount($entry);
         self::rejectInactiveAccounts($entry);
         self::rejectUnbalanced($entry);
@@ -75,6 +76,16 @@ class JournalPosting
         return $entry;
     }
 
+    private static function rejectClosedPeriod(JournalEntry $entry): void
+    {
+        // year-end closing entries and their undo reversals belong to the already closed December
+        if ($entry->isYearEndClose()) {
+            return;
+        }
+
+        PeriodLock::rejectClosedDate($entry->entry_date->toDateString(), self::ENTRY_ERROR_KEY);
+    }
+
     private static function rejectBadLineCount(JournalEntry $entry): void
     {
         $lineCount = $entry->lines->count();
@@ -89,7 +100,7 @@ class JournalPosting
     private static function rejectInactiveAccounts(JournalEntry $entry): void
     {
         // a reversal must post even when an account was deactivated after the original
-        if ($entry->isReversal()) {
+        if ($entry->isReversal() || $entry->isYearEndClose()) {
             return;
         }
 

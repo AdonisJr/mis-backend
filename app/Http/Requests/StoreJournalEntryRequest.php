@@ -3,8 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Models\Account;
+use App\Models\AccountingPeriod;
 use App\Models\JournalEntry;
 use App\Support\JournalPosting;
+use App\Support\PeriodLock;
 use Brick\Math\BigDecimal;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -57,12 +59,32 @@ class StoreJournalEntryRequest extends FormRequest
         return [
             fn (Validator $validator) => $this->rejectInactiveAccounts($validator),
             fn (Validator $validator) => $this->rejectTwoSidedLines($validator),
+            fn (Validator $validator) => $this->rejectClosedPeriod($validator),
         ];
     }
 
     protected function isLineUnchanged(array $line): bool
     {
         return false;
+    }
+
+    // the update route has an entry id; the controller answers a year-end entry with its own lock message first
+    protected function isYearEndRouteEntry(): bool
+    {
+        $routeEntryId = $this->route('id');
+
+        return $routeEntryId !== null && JournalEntry::whereKey($routeEntryId)->where('source', JournalEntry::SOURCE_YEAR_END_CLOSE)->exists();
+    }
+
+    private function rejectClosedPeriod(Validator $validator): void
+    {
+        if ($validator->errors()->has(PeriodLock::ENTRY_DATE_KEY) || $this->isYearEndRouteEntry()) {
+            return;
+        }
+
+        if (AccountingPeriod::isClosedOn($this->input('entry_date'))) {
+            $validator->errors()->add(PeriodLock::ENTRY_DATE_KEY, PeriodLock::buildClosedMessage($this->input('entry_date')));
+        }
     }
 
     private function rejectInactiveAccounts(Validator $validator): void

@@ -45,6 +45,8 @@ class PostingMapping extends Model
 
     public const PURPOSE_WITHHOLDING_TAX_PAYABLE = 'withholding_tax_payable';
 
+    public const PURPOSE_RETAINED_EARNINGS = 'retained_earnings';
+
     public const VOUCHER_SOURCE_KEY = 'voucher_source';
 
     public const VOUCHER_LINE_KEY_FORMAT = 'voucher_line_%d';
@@ -76,6 +78,7 @@ class PostingMapping extends Model
         self::PURPOSE_CASH_IN_BANK => ['label' => 'Cash in bank (deposits)', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_ASSET],
         self::PURPOSE_GOVERNMENT_DISALLOWANCE => ['label' => 'Government subsidy disallowance', 'group' => self::GROUP_RECEIVABLES, 'account_type' => Account::TYPE_EXPENSE],
         self::PURPOSE_WITHHOLDING_TAX_PAYABLE => ['label' => 'Withholding taxes payable', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_LIABILITY],
+        self::PURPOSE_RETAINED_EARNINGS => ['label' => 'Retained earnings (year-end close)', 'group' => self::GROUP_DISCOUNTS_ADJUSTMENTS, 'account_type' => Account::TYPE_EQUITY],
     ];
 
     public const PURPOSES = [
@@ -95,6 +98,7 @@ class PostingMapping extends Model
         self::PURPOSE_CASH_IN_BANK,
         self::PURPOSE_GOVERNMENT_DISALLOWANCE,
         self::PURPOSE_WITHHOLDING_TAX_PAYABLE,
+        self::PURPOSE_RETAINED_EARNINGS,
     ];
 
     public const REVENUE_PURPOSE_BY_CATEGORY = [

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AccountingPeriodController;
 use App\Http\Controllers\AssessmentCandidateController;
 use App\Http\Controllers\AssessmentController;
 use App\Http\Controllers\AttendanceController;
@@ -60,6 +61,7 @@ use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TermController;
 use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\UnpostedEventController;
+use App\Http\Controllers\YearEndCloseController;
 use App\Models\Role;
 use Illuminate\Support\Facades\Route;
 
@@ -251,6 +253,9 @@ Route::prefix('mis')->group(function () {
         Route::put('/disbursement-vouchers/{id}/cancel', [DisbursementVoucherController::class, 'cancelVoucher'])->whereNumber('id');
         Route::put('/disbursement-vouchers/{id}/void', [DisbursementVoucherController::class, 'voidVoucher'])->whereNumber('id');
         Route::get('/reports/check-register', [FinancialReportController::class, 'showCheckRegister']);
+        Route::get('/accounting-periods', [AccountingPeriodController::class, 'showYear']);
+        Route::post('/accounting-periods/close', [AccountingPeriodController::class, 'closePeriod']);
+        Route::post('/year-end-closes/prepare', [YearEndCloseController::class, 'prepareClose']);
     });
 
     Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::PAYMENT_WRITE_ROLES)])->group(function () {
@@ -297,6 +302,9 @@ Route::prefix('mis')->group(function () {
 
     Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN])->group(function () {
         Route::put('/disbursement-vouchers/{id}/approve', [DisbursementVoucherController::class, 'approveVoucher'])->whereNumber('id');
+        Route::post('/accounting-periods/reopen', [AccountingPeriodController::class, 'reopenPeriod']);
+        Route::post('/year-end-closes/post', [YearEndCloseController::class, 'postClose']);
+        Route::post('/year-end-closes/undo', [YearEndCloseController::class, 'undoClose']);
         Route::put('/school-years/set-active/{id}', [SchoolYearController::class, 'setActiveSchoolYear'])->whereNumber('id');
         Route::post('/school-years', [SchoolYearController::class, 'createSchoolYear']);
         Route::put('/school-years/{id}', [SchoolYearController::class, 'updateSchoolYear'])->whereNumber('id');

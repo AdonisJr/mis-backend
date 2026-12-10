@@ -53,6 +53,8 @@ class JournalEntry extends Model
 
     public const SOURCE_DISBURSEMENT_VOUCHER = 'disbursement_voucher';
 
+    public const SOURCE_YEAR_END_CLOSE = 'year_end_close';
+
     public const SOURCE_LINK_GOVERNMENT_CLAIM = 'government_claim';
 
     public const BILLING_SOURCES = [
@@ -65,7 +67,7 @@ class JournalEntry extends Model
         self::SOURCE_DISBURSEMENT_VOUCHER,
     ];
 
-    public const SOURCES = [self::SOURCE_MANUAL, ...self::BILLING_SOURCES];
+    public const SOURCES = [self::SOURCE_MANUAL, ...self::BILLING_SOURCES, self::SOURCE_YEAR_END_CLOSE];
 
     public const SOURCE_BY_MODEL = [
         Assessment::class => self::SOURCE_ASSESSMENT,
@@ -182,14 +184,23 @@ class JournalEntry extends Model
         return in_array($this->source, self::BILLING_SOURCES, true);
     }
 
+    public function isYearEndClose(): bool
+    {
+        return $this->source === self::SOURCE_YEAR_END_CLOSE;
+    }
+
     public function canBeReversed(): bool
     {
-        return $this->isPosted() && ! $this->isReversal() && ! $this->isReversed() && ! $this->isBillingSourced();
+        return $this->isPosted() && ! $this->isReversal() && ! $this->isReversed() && ! $this->isBillingSourced() && ! $this->isYearEndClose();
     }
 
     /** @return array{type: string, id: int}|null */
     public function buildSourceLink(): ?array
     {
+        if ($this->isYearEndClose()) {
+            return ['type' => self::SOURCE_YEAR_END_CLOSE, 'id' => (int) YearEndClose::whereKey($this->source_id)->value('year')];
+        }
+
         if (! $this->isBillingSourced()) {
             return null;
         }
@@ -208,6 +219,20 @@ class JournalEntry extends Model
         $sourceType = self::SOURCE_BY_MODEL[$record::class];
         $entry = new self;
         $entry->forceFill(['source' => $sourceType, 'source_type' => $sourceType, 'source_id' => $record->id]);
+
+        return $entry;
+    }
+
+    /** An unsaved entry for a year-end close, dated at the closed year's last day. */
+    public static function buildForYearEndClose(YearEndClose $close): self
+    {
+        $entry = new self;
+        $entry->forceFill([
+            'source' => self::SOURCE_YEAR_END_CLOSE,
+            'source_type' => self::SOURCE_YEAR_END_CLOSE,
+            'source_id' => $close->id,
+            'entry_date' => $close->getClosingDate(),
+        ]);
 
         return $entry;
     }
