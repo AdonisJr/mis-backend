@@ -27,7 +27,7 @@ class FinancialReportController extends Controller
 
     public function showTrialBalance(ShowTrialBalanceRequest $request): JsonResponse
     {
-        $trialBalanceBuilder = new TrialBalanceBuilder($request->validated('as_of'));
+        $trialBalanceBuilder = new TrialBalanceBuilder($request->validated('as_of'), $request->boolean('exclude_closing'));
         $type = $request->filled('type') ? $request->validated('type') : null;
 
         return response()->json([

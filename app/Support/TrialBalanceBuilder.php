@@ -11,12 +11,14 @@ class TrialBalanceBuilder
     /** @var Collection<int, BigDecimal> */
     private Collection $netDebits;
 
-    public function __construct(private readonly string $asOf) {}
+    public function __construct(private readonly string $asOf, private readonly bool $isClosingExcluded = false) {}
 
     /** @return array<string, mixed> */
     public function build(?string $type, bool $isZeroIncluded): array
     {
-        $this->netDebits = AccountBalanceCalculator::sumNetDebitsByAccount(null, $this->asOf);
+        $this->netDebits = $this->isClosingExcluded
+            ? AccountBalanceCalculator::sumNetDebitsWithoutClosing(null, $this->asOf)
+            : AccountBalanceCalculator::sumNetDebitsByAccount(null, $this->asOf);
         $listedAccounts = Account::orderBy('code')->get()
             ->filter(fn (Account $account) => $this->isListed($account, $isZeroIncluded) && ($type === null || $account->type === $type));
         $rows = $listedAccounts->map(fn (Account $account) => $this->buildRow($account))->values();
@@ -25,6 +27,7 @@ class TrialBalanceBuilder
             'as_of' => $this->asOf,
             'type' => $type,
             'include_zero' => $isZeroIncluded,
+            'exclude_closing' => $this->isClosingExcluded,
             'rows' => $rows->all(),
             'totals' => $this->buildTotals($rows),
             // whole ledger, whatever the type filter: a filtered view would otherwise always read out of balance

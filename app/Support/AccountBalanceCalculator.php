@@ -19,13 +19,13 @@ class AccountBalanceCalculator
     /** @return Collection<int, BigDecimal> net debit (debit minus credit) keyed by account id */
     public static function sumNetDebitsByAccount(?string $from, string $to): Collection
     {
-        $netDebits = [];
+        return self::sumLines(self::queryPostedLines($from, $to));
+    }
 
-        foreach (self::queryPostedLines($from, $to)->cursor() as $line) {
-            $netDebits[$line->account_id] = ($netDebits[$line->account_id] ?? BigDecimal::zero())->plus($line->debit)->minus($line->credit);
-        }
-
-        return collect($netDebits);
+    /** @return Collection<int, BigDecimal> net debit keyed by account id, year-end closing entries and their reversals left out */
+    public static function sumNetDebitsWithoutClosing(?string $from, string $to): Collection
+    {
+        return self::sumLines(self::queryPostedLines($from, $to)->where('journal_entries.source', '!=', JournalEntry::SOURCE_YEAR_END_CLOSE));
     }
 
     public static function calculateBalanceAsOf(Account $account, string $asOf): BigDecimal
@@ -93,6 +93,21 @@ class AccountBalanceCalculator
     public static function formatAmount(BigDecimal $amount): string
     {
         return (string) $amount->toScale(self::MONEY_SCALE);
+    }
+
+    /**
+     * @param  Builder<JournalLine>  $lineQuery
+     * @return Collection<int, BigDecimal>
+     */
+    private static function sumLines(Builder $lineQuery): Collection
+    {
+        $netDebits = [];
+
+        foreach ($lineQuery->cursor() as $line) {
+            $netDebits[$line->account_id] = ($netDebits[$line->account_id] ?? BigDecimal::zero())->plus($line->debit)->minus($line->credit);
+        }
+
+        return collect($netDebits);
     }
 
     /** @return Builder<JournalLine> */

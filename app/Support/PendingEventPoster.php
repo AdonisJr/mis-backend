@@ -39,14 +39,21 @@ class PendingEventPoster
         $this->billingPosting = new BillingPosting($poster);
     }
 
-    /** @return array{posted_count: int, failed_count: int, failures: Collection<int, array{type: string, date: string, record: Model, reason: string}>} */
+    /** @return array{posted_count: int, failed_count: int, skipped_count: int, failures: Collection<int, array{type: string, date: string, record: Model, reason: string}>} */
     public function postAll(): array
     {
         $postedCount = 0;
+        $skippedCount = 0;
         $failedKeys = collect();
         $failureReasons = [];
 
         foreach ($this->eventFinder->listEventKeys() as $eventKey) {
+            if ($this->eventFinder->isInClosedMonth($eventKey['date'])) {
+                $skippedCount++;
+
+                continue;
+            }
+
             $outcome = $this->postEvent($eventKey);
             $postedCount += $outcome === self::OUTCOME_POSTED ? 1 : 0;
 
@@ -59,6 +66,7 @@ class PendingEventPoster
         return [
             'posted_count' => $postedCount,
             'failed_count' => $failedKeys->count(),
+            'skipped_count' => $skippedCount,
             'failures' => $this->attachFailureReasons($failedKeys, $failureReasons),
         ];
     }

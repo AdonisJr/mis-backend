@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AccountingPeriod;
 use App\Models\Assessment;
 use App\Models\DiscountType;
 use App\Models\FeeItem;
@@ -127,6 +128,18 @@ class AssessmentPostingTest extends TestCase
 
         $this->assertSame(self::STORED_ASSESSMENT_KEYS, array_keys($response->json('assessment')));
         $this->assertSame(1, JournalEntry::count());
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_closed_month_leaves_the_assessment_unposted(): void
+    {
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 7]);
+
+        $assessment = $this->assessAndFind($this->createCashPlan());
+
+        $this->assertNull($this->findOriginalEntry($assessment));
+        $this->assertSame(0, JournalEntry::count());
+        $this->fetchUnposted($this->adminToken)->assertJsonPath('unposted_events.0.reason', UnpostedEventFinder::REASON_PERIOD_CLOSED);
     }
 
     public function test_unmapped_purpose_leaves_the_assessment_unposted(): void

@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\AccountingPeriod;
 use App\Models\JournalEntry;
+use App\Support\PeriodLock;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -42,7 +44,24 @@ class ReverseJournalEntryRequest extends FormRequest
      */
     public function after(): array
     {
-        return [fn (Validator $validator) => $this->rejectDateBeforeOriginal($validator)];
+        return [
+            fn (Validator $validator) => $this->rejectDateBeforeOriginal($validator),
+            fn (Validator $validator) => $this->rejectClosedDate($validator),
+        ];
+    }
+
+    private function rejectClosedDate(Validator $validator): void
+    {
+        // the controller answers a year-end entry with its own lock message first
+        $isYearEndEntry = JournalEntry::whereKey($this->route('id'))->where('source', JournalEntry::SOURCE_YEAR_END_CLOSE)->exists();
+
+        if ($validator->errors()->has(PeriodLock::REVERSAL_DATE_KEY) || $isYearEndEntry) {
+            return;
+        }
+
+        if (AccountingPeriod::isClosedOn($this->input('date'))) {
+            $validator->errors()->add(PeriodLock::REVERSAL_DATE_KEY, PeriodLock::buildClosedMessage($this->input('date')));
+        }
     }
 
     private function rejectDateBeforeOriginal(Validator $validator): void

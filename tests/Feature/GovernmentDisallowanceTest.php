@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\GovernmentClaimLineController;
 use App\Http\Controllers\JournalEntryController;
+use App\Models\AccountingPeriod;
 use App\Models\GovernmentClaim;
 use App\Models\GovernmentClaimLine;
 use App\Models\JournalEntry;
@@ -169,6 +170,33 @@ class GovernmentDisallowanceTest extends TestCase
 
         $this->assertNotNull($this->findSourceEntry(JournalEntry::SOURCE_GOVERNMENT_DISALLOWANCE, $lineId)->reversed_by_id);
         $this->assertSame([], $this->fetchUnposted($this->adminToken)->json('unposted_events'));
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_disallow_in_a_closed_month_succeeds_and_leaves_the_event_unposted(): void
+    {
+        $claim = $this->createSubmittedClaim();
+        $lineId = $this->firstLineId($claim);
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 7]);
+
+        $this->disallowLine($lineId)->assertOk();
+
+        $this->assertNull($this->findSourceEntry(JournalEntry::SOURCE_GOVERNMENT_DISALLOWANCE, $lineId));
+        $this->assertSame([[UnpostedEventFinder::TYPE_GOVERNMENT_DISALLOWANCE, $lineId, UnpostedEventFinder::REASON_PERIOD_CLOSED]], $this->listUnpostedBriefs());
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_undo_in_a_closed_month_succeeds_and_leaves_the_reversal_unposted(): void
+    {
+        $claim = $this->createSubmittedClaim(1);
+        $lineId = $this->firstLineId($claim);
+        $this->disallowLine($lineId)->assertOk();
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 7]);
+
+        $this->undoDisallowance($lineId)->assertOk();
+
+        $this->assertNull($this->findSourceEntry(JournalEntry::SOURCE_GOVERNMENT_DISALLOWANCE, $lineId)->reversed_by_id);
+        $this->assertSame([[UnpostedEventFinder::TYPE_GOVERNMENT_DISALLOWANCE_UNDO, $lineId, UnpostedEventFinder::REASON_PERIOD_CLOSED]], $this->listUnpostedBriefs());
     }
 
     public function test_disallowance_entry_is_locked_and_links_to_its_claim(): void

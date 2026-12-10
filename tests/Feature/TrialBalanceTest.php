@@ -13,7 +13,7 @@ class TrialBalanceTest extends TestCase
 
     private const TRIAL_BALANCE = 'trial-balance';
 
-    private const REPORT_KEYS = ['as_of', 'type', 'include_zero', 'rows', 'totals', 'is_balanced'];
+    private const REPORT_KEYS = ['as_of', 'type', 'include_zero', 'exclude_closing', 'rows', 'totals', 'is_balanced'];
 
     private const ROW_KEYS = ['id', 'code', 'name', 'type', 'subtype', 'is_contra', 'is_active', 'debit', 'credit'];
 

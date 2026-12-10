@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\JournalEntryController;
 use App\Models\Account;
+use App\Models\AccountingPeriod;
 use App\Models\DisbursementVoucher;
 use App\Models\JournalEntry;
 use App\Models\PostingMapping;
@@ -101,6 +102,30 @@ class DisbursementPostingTest extends TestCase
         );
     }
 
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_release_in_a_closed_month_succeeds_and_leaves_the_event_unposted(): void
+    {
+        $approved = $this->createApprovedVoucher();
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 7]);
+
+        $this->releaseVoucher($approved['id'], ['release_date' => self::RELEASE_DATE, 'check_number' => 'CHK-1001', 'check_date' => self::RELEASE_DATE])->assertOk();
+
+        $this->assertNull($this->findVoucherEntry($approved['id']));
+        $this->assertSame([[UnpostedEventFinder::TYPE_DISBURSEMENT_VOUCHER, $approved['id'], UnpostedEventFinder::REASON_PERIOD_CLOSED]], $this->listUnpostedBriefs());
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_void_in_a_closed_month_succeeds_and_leaves_the_reversal_unposted(): void
+    {
+        $released = $this->createReleasedVoucher();
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 7]);
+
+        $this->voidVoucher($released['id'])->assertOk();
+
+        $this->assertNull($this->findVoucherEntry($released['id'])->reversed_by_id);
+        $this->assertSame([[UnpostedEventFinder::TYPE_DISBURSEMENT_VOUCHER_VOID, $released['id'], UnpostedEventFinder::REASON_PERIOD_CLOSED]], $this->listUnpostedBriefs());
+    }
+
     public function test_unmapped_withholding_leaves_an_event(): void
     {
         $this->unmapPurpose(PostingMapping::PURPOSE_WITHHOLDING_TAX_PAYABLE);
@@ -195,7 +220,7 @@ class DisbursementPostingTest extends TestCase
     {
         $mappingRows = $this->sendAs($this->adminToken, 'GET', self::POSTING_SETTINGS_URL)->assertOk()->json('posting_mappings');
 
-        $this->assertCount(16, $mappingRows);
+        $this->assertCount(17, $mappingRows);
         $this->assertSame('withholding_tax_payable', $mappingRows[15]['purpose']);
         $this->assertSame(['Withholding taxes payable', 'cash', 'liability', '2100'], [$mappingRows[15]['label'], $mappingRows[15]['group'], $mappingRows[15]['account_type'], $mappingRows[15]['account']['code']]);
     }

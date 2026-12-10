@@ -31,6 +31,7 @@ class UnpostedEventController extends Controller
         return response()->json([
             'posted_count' => $postingSummary['posted_count'],
             'failed_count' => $postingSummary['failed_count'],
+            'skipped_count' => $postingSummary['skipped_count'],
             'failures' => UnpostedEventResource::collection($postingSummary['failures']),
         ]);
     }

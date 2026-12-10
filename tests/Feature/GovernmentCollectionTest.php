@@ -6,6 +6,7 @@ use App\Http\Controllers\GovernmentCollectionController;
 use App\Http\Controllers\JournalEntryController;
 use App\Http\Requests\StoreBankDepositRequest;
 use App\Models\Account;
+use App\Models\AccountingPeriod;
 use App\Models\GovernmentClaim;
 use App\Models\GovernmentClaimLine;
 use App\Models\GovernmentCollection;
@@ -225,6 +226,33 @@ class GovernmentCollectionTest extends TestCase
 
         $this->assertNotNull($this->findSourceEntry(JournalEntry::SOURCE_GOVERNMENT_COLLECTION, $collection->id)->reversed_by_id);
         $this->assertSame([], $this->fetchUnposted($this->adminToken)->json('unposted_events'));
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_collection_in_a_closed_month_succeeds_and_leaves_the_event_unposted(): void
+    {
+        $claim = $this->createSubmittedClaim(1);
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 7]);
+
+        $this->recordCollection($claim['id'], ['amount' => '9000.00', 'line_ids' => $this->listLineIds($claim)])->assertCreated();
+
+        $collection = GovernmentCollection::firstOrFail();
+        $this->assertNull($this->findSourceEntry(JournalEntry::SOURCE_GOVERNMENT_COLLECTION, $collection->id));
+        $this->assertSame([[UnpostedEventFinder::TYPE_GOVERNMENT_COLLECTION, $collection->id, UnpostedEventFinder::REASON_PERIOD_CLOSED]], $this->listUnpostedBriefs());
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_void_in_a_closed_month_succeeds_and_leaves_the_reversal_unposted(): void
+    {
+        $claim = $this->createSubmittedClaim(1);
+        $this->recordCollection($claim['id'], ['amount' => '9000.00', 'line_ids' => $this->listLineIds($claim)])->assertCreated();
+        $collection = GovernmentCollection::firstOrFail();
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 7]);
+
+        $this->voidCollection($collection->id)->assertOk();
+
+        $this->assertNull($this->findSourceEntry(JournalEntry::SOURCE_GOVERNMENT_COLLECTION, $collection->id)->reversed_by_id);
+        $this->assertSame([[UnpostedEventFinder::TYPE_GOVERNMENT_COLLECTION_VOID, $collection->id, UnpostedEventFinder::REASON_PERIOD_CLOSED]], $this->listUnpostedBriefs());
     }
 
     public function test_collection_entries_are_locked_and_link_to_their_claim(): void

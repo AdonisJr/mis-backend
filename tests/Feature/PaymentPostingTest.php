@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\AccountingPeriod;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Payment;
 use App\Models\PostingMapping;
 use App\Support\JournalNumberAllocator;
 use App\Support\ReceiptNumberAllocator;
+use App\Support\UnpostedEventFinder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -86,6 +88,29 @@ class PaymentPostingTest extends TestCase
 
         $reversal = JournalEntry::whereNotNull('reversal_of_id')->firstOrFail();
         $this->assertSame('2030-07-02', $reversal->entry_date->toDateString());
+    }
+
+    public function test_payment_in_a_closed_month_is_recorded_but_left_unposted(): void
+    {
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 6]);
+
+        $payment = $this->recordAndFind(['payment_date' => self::BACKDATED]);
+
+        $this->assertNull($this->findOriginalEntry($payment));
+        $this->assertSame(1, JournalEntry::count());
+        $this->assertSame([[UnpostedEventFinder::TYPE_PAYMENT, UnpostedEventFinder::REASON_PERIOD_CLOSED]], array_map(fn (array $event) => [$event['type'], $event['reason']], $this->fetchUnposted($this->adminToken)->json('unposted_events')));
+    }
+
+    /** Defensive: unreachable through the close API (month_not_ended), kept to prove the lock. */
+    public function test_void_in_a_closed_month_succeeds_and_leaves_the_reversal_unposted(): void
+    {
+        $payment = $this->recordAndFind();
+        AccountingPeriod::factory()->closed()->create(['year' => 2030, 'month' => 7]);
+
+        $this->voidPayment($this->cashierToken, $payment->id)->assertOk();
+
+        $this->assertNull($this->findOriginalEntry($payment)->reversed_by_id);
+        $this->assertSame([UnpostedEventFinder::REASON_PERIOD_CLOSED], array_column($this->fetchUnposted($this->adminToken)->json('unposted_events'), 'reason'));
     }
 
     public function test_void_of_a_never_posted_payment_creates_no_reversal(): void

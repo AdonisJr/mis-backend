@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Account;
+use App\Models\AccountingPeriod;
 use App\Models\Assessment;
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
@@ -11,6 +12,7 @@ use App\Models\GovernmentClaimLine;
 use App\Models\GovernmentCollection;
 use App\Models\Payment;
 use App\Models\PostingMapping;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -76,6 +78,8 @@ class UnpostedEventFinder
 
     public const REASON_UNEXPECTED_ERROR = 'unexpected_error';
 
+    public const REASON_PERIOD_CLOSED = 'period_closed';
+
     public const REASON_MESSAGES = [
         self::REASON_MAPPING_MISSING => 'A posting purpose it needs has no account mapped.',
         self::REASON_ACCOUNT_INACTIVE => 'An account it posts to is inactive.',
@@ -83,6 +87,7 @@ class UnpostedEventFinder
         self::REASON_AMOUNT_OVER_LIMIT => 'An amount is above the journal line limit.',
         self::REASON_POSTING_REFUSED => 'The journal refused the entry: an account is inactive or the entry does not balance.',
         self::REASON_UNEXPECTED_ERROR => 'An unexpected error stopped this event; the others were still processed.',
+        self::REASON_PERIOD_CLOSED => 'Its accounting period is closed: reopen the month or post a manual adjustment.',
     ];
 
     public const PER_PAGE = 15;
@@ -145,9 +150,18 @@ class UnpostedEventFinder
     /** @var Collection<string, Account|null> */
     private readonly Collection $accountsByPurpose;
 
+    /** @var Collection<int, string> */
+    private readonly Collection $closedMonthKeys;
+
     public function __construct()
     {
         $this->accountsByPurpose = PostingMapping::loadAccountsByPurpose();
+        $this->closedMonthKeys = AccountingPeriod::listClosedMonthKeys();
+    }
+
+    public function isInClosedMonth(string $date): bool
+    {
+        return $this->closedMonthKeys->contains(CarbonImmutable::parse($date)->format(AccountingPeriod::MONTH_KEY_FORMAT));
     }
 
     /** @return Collection<int, array{type: string, id: int, date: string}> */
@@ -264,7 +278,9 @@ class UnpostedEventFinder
      */
     private function buildEvent(array $eventKey, Model $record): array
     {
-        return ['type' => $eventKey['type'], 'date' => $eventKey['date'], 'record' => $record, 'reason' => $this->resolveReason($eventKey['type'], $record)];
+        $reason = $this->isInClosedMonth($eventKey['date']) ? self::REASON_PERIOD_CLOSED : $this->resolveReason($eventKey['type'], $record);
+
+        return ['type' => $eventKey['type'], 'date' => $eventKey['date'], 'record' => $record, 'reason' => $reason];
     }
 
     private function resolveReason(string $type, Model $record): string

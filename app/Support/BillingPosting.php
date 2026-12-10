@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Http\Requests\StoreJournalEntryRequest;
+use App\Models\AccountingPeriod;
 use App\Models\Assessment;
 use App\Models\BankDeposit;
 use App\Models\CashierCloseout;
@@ -167,6 +168,10 @@ class BillingPosting
 
     private function postNewEntry(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): bool
     {
+        if (AccountingPeriod::isClosedOn(BillingEntryBuilder::resolveEntryDate($record))) {
+            return $this->recordFailure(UnpostedEventFinder::REASON_PERIOD_CLOSED);
+        }
+
         $lineRows = $this->resolveLineRows($record);
 
         if ($lineRows === null) {
@@ -236,6 +241,10 @@ class BillingPosting
 
         if ($original === null) {
             return false;
+        }
+
+        if (AccountingPeriod::isClosedOn($reversal->entry_date->toDateString())) {
+            return $this->recordFailure(UnpostedEventFinder::REASON_PERIOD_CLOSED);
         }
 
         $reversal->forceFill(['reversal_of_id' => $original->id]);
