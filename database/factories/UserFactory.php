@@ -86,6 +86,13 @@ class UserFactory extends Factory
         });
     }
 
+    public function hr(): static
+    {
+        return $this->afterCreating(function (User $user) {
+            $user->roles()->attach(Role::firstOrCreate(['name' => Role::HR]));
+        });
+    }
+
     public function studentAccount(?Student $student = null): static
     {
         return $this->state(fn (array $attributes) => ['email' => null])->afterCreating(function (User $user) use ($student) {

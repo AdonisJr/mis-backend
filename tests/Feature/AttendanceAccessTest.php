@@ -37,6 +37,7 @@ class AttendanceAccessTest extends TestCase
         return [
             'cashier' => [Role::CASHIER],
             'accountant' => [Role::ACCOUNTANT],
+            'hr' => [Role::HR],
             'teacher' => [Role::TEACHER],
             'student' => [Role::STUDENT],
         ];

@@ -123,6 +123,16 @@ class EmployeeCrudTest extends TestCase
             ->assertJsonPath('employee.roles', [Role::TEACHER]);
     }
 
+    public function test_admin_can_assign_the_migrated_hr_role(): void
+    {
+        $this->assertSame(1, Role::where('name', Role::HR)->count());
+
+        $this->withToken($this->createActingAdminToken())
+            ->postJson(self::EMPLOYEES_URL, [...self::VALID_PAYLOAD, 'roles' => [Role::HR]])
+            ->assertCreated()
+            ->assertJsonPath('employee.roles', [Role::HR]);
+    }
+
     public function test_create_without_contact_stores_null(): void
     {
         $adminToken = $this->createActingAdminToken();
