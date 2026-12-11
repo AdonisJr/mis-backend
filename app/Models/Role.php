@@ -53,6 +53,9 @@ class Role extends Model
 
     public const HR_ROLES = [self::ADMIN, self::HR];
 
+    // the card-assignment relay: the registry roles plus hr, who assign employee cards
+    public const RFID_ASSIGN_ROLES = [self::ADMIN, self::REGISTRAR, self::HR];
+
     // assignable and session roles; the session group also holds the school-year, term and grade-level picker reads; teacher stays last for the route reachability test
     public const EMPLOYEE_ROLES = [self::ADMIN, self::REGISTRAR, self::CASHIER, self::ACCOUNTANT, self::HR, self::TEACHER];
 
