@@ -18,9 +18,9 @@ class HrAccessTest extends TestCase
 
     private const HR_ROUTE_PREFIX = 'api/mis/hr/';
 
-    private const ADMIN_AUDIT_URI = 'api/mis/hr/audit-logs';
+    private const ADMIN_ONLY_URIS = ['api/mis/hr/audit-logs', 'api/mis/hr/statutory-tables/{id}/activate'];
 
-    private const HR_ROUTE_COUNT = 46;
+    private const HR_ROUTE_COUNT = 55;
 
     private const ROLE_MIDDLEWARE_ALIAS = 'role:';
 
@@ -85,10 +85,10 @@ class HrAccessTest extends TestCase
         }
     }
 
-    public function test_hr_reaches_every_hr_route_except_the_admin_audit_list(): void
+    public function test_hr_reaches_every_hr_route_except_the_admin_only_routes(): void
     {
         $hrToken = $this->createHrToken();
-        $reachableRoutes = $this->listHrRoutes()->reject(fn (LaravelRoute $route) => $route->uri() === self::ADMIN_AUDIT_URI);
+        $reachableRoutes = $this->listHrRoutes()->reject(fn (LaravelRoute $route) => in_array($route->uri(), self::ADMIN_ONLY_URIS, true));
 
         foreach ($reachableRoutes as $route) {
             $statusCode = $this->callRoute($route, $hrToken);
@@ -96,10 +96,10 @@ class HrAccessTest extends TestCase
             $this->assertLessThan(500, $statusCode, $route->uri());
         }
 
-        $this->assertCount(self::HR_ROUTE_COUNT - 1, $reachableRoutes);
+        $this->assertCount(self::HR_ROUTE_COUNT - 2, $reachableRoutes);
     }
 
-    public function test_admin_reaches_all_46_hr_routes(): void
+    public function test_admin_reaches_all_55_hr_routes(): void
     {
         $adminToken = $this->createHrAdminToken();
         $hrRoutes = $this->listHrRoutes();
@@ -118,7 +118,7 @@ class HrAccessTest extends TestCase
         $this->withToken($this->createHrToken())->getJson(self::AUDIT_LOGS_URL)->assertForbidden()->assertExactJson(self::FORBIDDEN_BODY);
     }
 
-    public function test_45_routes_carry_the_hr_roles_and_one_carries_admin_only(): void
+    public function test_55_routes_carry_the_hr_roles_and_two_carry_admin_only(): void
     {
         $hrMiddleware = self::ROLE_MIDDLEWARE_ALIAS.implode(',', Role::HR_ROLES);
         $adminMiddleware = self::ROLE_MIDDLEWARE_ALIAS.Role::ADMIN;
@@ -127,9 +127,9 @@ class HrAccessTest extends TestCase
         $hrRoleRoutes = $hrRoutes->filter(fn (LaravelRoute $route) => in_array($hrMiddleware, $route->gatherMiddleware(), true));
         $adminRoutes = $hrRoutes->filter(fn (LaravelRoute $route) => in_array($adminMiddleware, $route->gatherMiddleware(), true));
 
-        $this->assertCount(45, $hrRoleRoutes);
-        $this->assertCount(1, $adminRoutes);
-        $this->assertSame(self::ADMIN_AUDIT_URI, $adminRoutes->first()->uri());
+        $this->assertCount(54, $hrRoleRoutes);
+        $this->assertCount(2, $adminRoutes);
+        $this->assertSame(self::ADMIN_ONLY_URIS, $adminRoutes->map->uri()->sort()->values()->all());
     }
 
     public function test_hr_logs_in_and_fetches_the_session_user_with_the_hr_role(): void

@@ -22,7 +22,7 @@ class MobileAccessTest extends TestCase
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 
     // every api/mis route except the two public logins and the eleven mobile routes
-    private const CHECKED_ROUTE_COUNT = 286;
+    private const CHECKED_ROUTE_COUNT = 295;
 
     private const MOBILE_ROUTES = [
         'GET api/mis/mobile/me',

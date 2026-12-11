@@ -11,6 +11,7 @@ use App\Http\Controllers\CashierCloseoutController;
 use App\Http\Controllers\ClassListController;
 use App\Http\Controllers\ClassQuarterController;
 use App\Http\Controllers\ClassRecordController;
+use App\Http\Controllers\ContributionTimingController;
 use App\Http\Controllers\CurriculumCopyController;
 use App\Http\Controllers\CurriculumEntryController;
 use App\Http\Controllers\DashboardController;
@@ -63,6 +64,8 @@ use App\Http\Controllers\SchoolYearController;
 use App\Http\Controllers\SectionAccountController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\SectionRolloverController;
+use App\Http\Controllers\StatutoryTableController;
+use App\Http\Controllers\StatutoryTablePreviewController;
 use App\Http\Controllers\StudentAccountController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentDiscountController;
@@ -371,6 +374,15 @@ Route::prefix('mis')->group(function () {
         Route::post('/contracts/{id}', [EmploymentContractController::class, 'updateContract'])->whereNumber('id');
         Route::delete('/contracts/{id}', [EmploymentContractController::class, 'deleteContract'])->whereNumber('id');
         Route::get('/contracts/{id}/file', [EmploymentContractController::class, 'downloadContract'])->whereNumber('id');
+        Route::get('/statutory-tables', [StatutoryTableController::class, 'listVersions']);
+        Route::post('/statutory-tables', [StatutoryTableController::class, 'createVersion']);
+        Route::post('/statutory-tables/preview', [StatutoryTablePreviewController::class, 'previewContributions']);
+        Route::get('/statutory-tables/{id}', [StatutoryTableController::class, 'showVersion'])->whereNumber('id');
+        Route::put('/statutory-tables/{id}', [StatutoryTableController::class, 'updateVersion'])->whereNumber('id');
+        Route::delete('/statutory-tables/{id}', [StatutoryTableController::class, 'deleteVersion'])->whereNumber('id');
+        Route::put('/statutory-tables/{id}/activate', [StatutoryTableController::class, 'activateVersion'])->whereNumber('id')->middleware('role:'.Role::ADMIN);
+        Route::get('/contribution-timings', [ContributionTimingController::class, 'listTimings']);
+        Route::put('/contribution-timings', [ContributionTimingController::class, 'updateTimings']);
     });
 
     Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN])->group(function () {
