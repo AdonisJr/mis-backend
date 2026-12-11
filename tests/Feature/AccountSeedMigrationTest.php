@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Account;
+use App\Models\PayItemType;
 use App\Models\PostingMapping;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,7 +26,8 @@ class AccountSeedMigrationTest extends TestCase
 
         // the mapping seed points at seeded accounts; this test covers the chart seed alone
         PostingMapping::query()->delete();
-        Account::whereIn('code', ['5110', '5120'])->delete();
+        PayItemType::query()->delete();
+        Account::whereIn('code', ['1120', '2120', '5110', '5120'])->delete();
         // a fresh instance, like a real re-run after a rollback
         $this->seedMigration = require glob(database_path('migrations/*_seed_starter_chart_of_accounts.php'))[0];
     }

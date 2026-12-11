@@ -57,7 +57,7 @@ class Account extends Model
 
     public const USED_FLAG_ATTRIBUTE = 'journal_lines_exists';
 
-    public const USED_FLAG_ATTRIBUTES = ['journal_lines_exists', 'disbursement_voucher_lines_exists', 'disbursement_voucher_sources_exists'];
+    public const USED_FLAG_ATTRIBUTES = ['journal_lines_exists', 'disbursement_voucher_lines_exists', 'disbursement_voucher_sources_exists', 'pay_item_types_exists'];
 
     public const DEBIT_NORMAL_TYPES = [self::TYPE_ASSET, self::TYPE_EXPENSE];
 
@@ -113,6 +113,12 @@ class Account extends Model
         return $this->hasMany(DisbursementVoucher::class, 'source_account_id');
     }
 
+    /** @return HasMany<PayItemType, $this> */
+    public function payItemTypes(): HasMany
+    {
+        return $this->hasMany(PayItemType::class);
+    }
+
     /** @return HasMany<PostingMapping, $this> */
     public function postingMappings(): HasMany
     {
@@ -140,7 +146,8 @@ class Account extends Model
         // the seed migration's down() runs after these tables are dropped
         return $this->hasRowsIn('journal_lines', $this->journalLines())
             || $this->hasRowsIn('disbursement_voucher_lines', $this->disbursementVoucherLines())
-            || $this->hasRowsIn('disbursement_vouchers', $this->disbursementVoucherSources());
+            || $this->hasRowsIn('disbursement_vouchers', $this->disbursementVoucherSources())
+            || $this->hasRowsIn('pay_item_types', $this->payItemTypes());
     }
 
     /** @param HasMany<*, $this> $relation */

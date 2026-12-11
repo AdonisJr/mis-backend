@@ -224,14 +224,14 @@ class AccountCrudTest extends TestCase
         $this->withToken($this->adminToken)->deleteJson(self::ACCOUNTS_URL.'/abc')->assertNotFound();
     }
 
-    public function test_is_used_returns_false_for_every_seeded_account(): void
+    public function test_only_pay_item_type_accounts_are_used_among_seeded_accounts(): void
     {
         $seededAccounts = Account::all();
 
         $this->assertCount(self::SEEDED_ACCOUNT_COUNT, $seededAccounts);
 
         foreach ($seededAccounts as $seededAccount) {
-            $this->assertFalse($seededAccount->isUsed());
+            $this->assertSame(in_array($seededAccount->code, self::PAY_ITEM_ACCOUNT_CODES, true), $seededAccount->isUsed(), $seededAccount->code);
         }
     }
 }

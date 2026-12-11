@@ -98,7 +98,8 @@ class AccountUsageTest extends TestCase
         $accountRows = collect($this->withToken($this->adminToken)->getJson(self::ACCOUNTS_URL.'?search=Petty')->assertOk()->json('accounts'));
         $this->assertTrue($accountRows->firstWhere('id', $usedAccount->id)['is_used']);
         $listedRows = $this->withToken($this->adminToken)->getJson(self::ACCOUNTS_URL)->assertOk()->json('accounts');
-        $this->assertSame([false], array_values(array_unique(array_column(array_filter($listedRows, fn (array $row) => $row['id'] !== $usedAccount->id), 'is_used'))));
+        $otherRows = array_filter($listedRows, fn (array $row) => $row['id'] !== $usedAccount->id && ! in_array($row['code'], self::PAY_ITEM_ACCOUNT_CODES, true));
+        $this->assertSame([false], array_values(array_unique(array_column($otherRows, 'is_used'))));
     }
 
     public function test_account_list_reads_is_used_without_per_row_queries(): void
