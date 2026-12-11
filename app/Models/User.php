@@ -106,6 +106,12 @@ class User extends Authenticatable
         return Student::ACCOUNT_STATUS_ACTIVE;
     }
 
+    /** @return HasOne<Employee, $this> */
+    public function employee(): HasOne
+    {
+        return $this->hasOne(Employee::class);
+    }
+
     /** @return HasOne<Student, $this> */
     public function student(): HasOne
     {

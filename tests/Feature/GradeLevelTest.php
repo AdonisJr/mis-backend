@@ -63,7 +63,7 @@ class GradeLevelTest extends TestCase
     public function test_grade_levels_exist_without_running_seeder(): void
     {
         $this->assertSame(0, User::count());
-        $this->assertSame(0, Role::count());
+        $this->assertSame([Role::HR], Role::pluck('name')->all());
         $this->assertSame(0, Program::count());
         $this->assertSame(10, GradeLevel::count());
     }
