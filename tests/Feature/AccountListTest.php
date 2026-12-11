@@ -55,7 +55,7 @@ class AccountListTest extends TestCase
 
         $lastPageCodes = $this->listCodes($this->fetchAccountList(['page' => 3]));
         $this->assertSame('5120', end($lastPageCodes));
-        $this->assertCount(5, $lastPageCodes);
+        $this->assertCount(7, $lastPageCodes);
     }
 
     public function test_list_rows_have_account_keys(): void

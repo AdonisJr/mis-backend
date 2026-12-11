@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Database\Factories\EmployeeFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -155,6 +156,24 @@ class Employee extends Model
         return $this->hasMany(EmployeeAuditLog::class);
     }
 
+    /** @return HasMany<EmployeePaySchedule, $this> */
+    public function payScheduleAssignments(): HasMany
+    {
+        return $this->hasMany(EmployeePaySchedule::class);
+    }
+
+    /** @return HasMany<EmployeeRecurringItem, $this> */
+    public function recurringItems(): HasMany
+    {
+        return $this->hasMany(EmployeeRecurringItem::class);
+    }
+
+    /** @return HasMany<EmployeeLoan, $this> */
+    public function loans(): HasMany
+    {
+        return $this->hasMany(EmployeeLoan::class);
+    }
+
     /** @param Builder<Employee> $query */
     public function scopeActive(Builder $query): void
     {
@@ -175,6 +194,32 @@ class Employee extends Model
         return $this->rateChanges()->orderByDesc('effective_date')->orderByDesc('id')->first();
     }
 
+    // inclusive on the effective date; whereDate because data migrations store Y-m-d and Eloquent stores Y-m-d 00:00:00
+    public function findPayScheduleAssignmentOn(CarbonInterface $date): ?EmployeePaySchedule
+    {
+        return $this->payScheduleAssignments()
+            ->whereDate('effective_from', '<=', $date->toDateString())
+            ->orderByDesc('effective_from')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    public function findLatestPayScheduleAssignment(): ?EmployeePaySchedule
+    {
+        return $this->payScheduleAssignments()->orderByDesc('effective_from')->orderByDesc('id')->first();
+    }
+
+    public function assignDefaultPaySchedule(): void
+    {
+        $defaultSchedule = PaySchedule::findDefault();
+
+        if ($defaultSchedule === null) {
+            return;
+        }
+
+        $this->payScheduleAssignments()->create(['pay_schedule_id' => $defaultSchedule->id, 'effective_from' => $this->hire_date->toDateString()]);
+    }
+
     public function isSeparated(): bool
     {
         return $this->employment_status === self::STATUS_SEPARATED;
@@ -182,6 +227,10 @@ class Employee extends Model
 
     public function hasHistory(): bool
     {
-        return $this->rateChanges()->exists() || $this->documents()->exists() || $this->contracts()->exists();
+        return $this->rateChanges()->exists()
+            || $this->documents()->exists()
+            || $this->contracts()->exists()
+            || $this->recurringItems()->exists()
+            || $this->loans()->exists();
     }
 }
