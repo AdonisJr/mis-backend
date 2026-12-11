@@ -98,7 +98,7 @@ class PayPeriodGenerator
         ];
     }
 
-    private function resolvePayDate(CarbonInterface $endDate): string
+    public function resolvePayDate(CarbonInterface $endDate): string
     {
         $payDate = CarbonImmutable::instance($endDate)->startOfDay();
 

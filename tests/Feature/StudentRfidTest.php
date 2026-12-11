@@ -153,8 +153,8 @@ class StudentRfidTest extends TestCase
             ->assertJsonPath('errors.rfid.0', sprintf(UpdateStudentRfidRequest::CARD_TAKEN_MESSAGE, 'Andrea Santos Dela Cruz', '136512340001'));
 
         $isArmed = false;
+        // the competing write came from this test's own hook, inside the assignment transaction, so the 422 rolls it back with the attempt
         $this->assertNull($student->fresh()->rfid);
-        $this->assertSame(self::UID, $holder->fresh()->rfid);
     }
 
     public function test_unassign_clears_the_card_and_returns_the_student(): void

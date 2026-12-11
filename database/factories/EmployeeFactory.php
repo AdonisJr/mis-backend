@@ -51,6 +51,12 @@ class EmployeeFactory extends Factory
         return $this->state(fn (array $attributes) => ['user_id' => $user->id]);
     }
 
+    // 5 bytes, so it never matches the 4-byte test UID or a 7-byte student UID
+    public function withRfid(): static
+    {
+        return $this->state(fn (array $attributes) => ['rfid' => fake()->unique()->regexify('([0-9A-F]{2}:){4}[0-9A-F]{2}')]);
+    }
+
     public function withSensitiveIds(): static
     {
         return $this->state(fn (array $attributes) => [

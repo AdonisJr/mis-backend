@@ -68,14 +68,14 @@ class HrEmployeeCrudTest extends TestCase
         $this->withToken($this->hrToken)->getJson(self::HR_EMPLOYEES_URL.'?employment_type=bogus')->assertUnprocessable()->assertJsonValidationErrors('employment_type');
     }
 
-    public function test_show_returns_the_exact_37_keys(): void
+    public function test_show_returns_the_exact_38_keys(): void
     {
         $department = Department::factory()->create();
         $employee = Employee::factory()->withPayProfile()->create(['department_id' => $department->id]);
 
         $showResponse = $this->withToken($this->hrToken)->getJson(self::HR_EMPLOYEES_URL.'/'.$employee->id)->assertOk();
 
-        $this->assertCount(37, self::EMPLOYEE_KEYS);
+        $this->assertCount(38, self::EMPLOYEE_KEYS);
         $this->assertSame(self::EMPLOYEE_KEYS, array_keys($showResponse->json('employee')));
         $showResponse->assertJsonPath('employee.department', ['id' => $department->id, 'name' => $department->name])
             ->assertJsonPath('employee.current_rate', null)
