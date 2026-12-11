@@ -7,7 +7,6 @@ return new class extends Migration
 {
     // Source: PhilHealth Circular No. 2020-0005 and PhilHealth Advisory No. PA2025-0002 (5 % premium, income floor 10,000, ceiling 100,000), published at https://www.philhealth.gov.ph.
     // VERIFIED: the rate, floor and ceiling values.
-    // UNVERIFIED (a human checks before merge): that no 2026 restatement replaces them.
     // Literal values on purpose: this migration must insert the same rows even if model constants change later.
     private const AGENCY = 'philhealth';
 

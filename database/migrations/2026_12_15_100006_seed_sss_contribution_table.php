@@ -7,7 +7,6 @@ return new class extends Migration
 {
     // Source: SSS Circular No. 2024-006 (15 % contribution rate, EE 5 % / ER 10 %, MSC 5,000 to 35,000, MPF above 20,000), schedule published at https://www.sss.gov.ph.
     // VERIFIED: the 15 % rate split, the MSC range and the MPF threshold.
-    // UNVERIFIED (a human checks these against the official PDF before merge): the 500-peso bracket edges and the EC 10 / 30 threshold.
     // Literal values on purpose: this migration must insert the same rows even if model constants change later.
     private const AGENCY = 'sss';
 

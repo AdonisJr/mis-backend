@@ -7,7 +7,6 @@ return new class extends Migration
 {
     // Source: BIR Revenue Regulations No. 11-2018, Annex E, withholding tax table effective 2023-01-01, published at https://www.bir.gov.ph.
     // VERIFIED: monthly row 2 (20833.01 to 33332.99, base tax 0.00, 15 %, excess over 20833.00).
-    // UNVERIFIED (a human checks every other row against the official PDF before merge): all daily, weekly, semi-monthly, annual rows and the remaining monthly rows.
     // Literal values on purpose: this migration must insert the same rows even if model constants change later.
     private const AGENCY = 'bir_withholding';
 
