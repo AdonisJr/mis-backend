@@ -131,6 +131,18 @@ class RfidAccessTest extends TestCase
         }
     }
 
+    public function test_hr_opens_and_closes_the_window_but_not_student_assignment(): void
+    {
+        $student = Student::factory()->create();
+        $token = $this->createTokenFor(User::factory()->hr()->create());
+
+        $this->withToken($token)->postJson('/api/mis/rfid/open')->assertOk();
+        $this->withToken($token)->postJson('/api/mis/rfid/close')->assertOk();
+        $this->withToken($token)->putJson('/api/mis/students/rfid/'.$student->id, ['rfid' => self::UID])->assertForbidden()->assertExactJson(self::FORBIDDEN_BODY);
+        $this->withToken($token)->deleteJson('/api/mis/students/rfid/'.$student->id)->assertForbidden()->assertExactJson(self::FORBIDDEN_BODY);
+        $this->assertNull($student->fresh()->rfid);
+    }
+
     public function test_role_less_user_gets_403_before_404_on_assign_and_unassign(): void
     {
         $token = $this->createTokenFor(User::factory()->create());

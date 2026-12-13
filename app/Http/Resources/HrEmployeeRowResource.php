@@ -31,6 +31,7 @@ class HrEmployeeRowResource extends JsonResource
             'employment_status' => $this->employment_status,
             'hire_date' => $this->hire_date?->toDateString(),
             'user' => $this->user ? ['id' => $this->user->id, 'name' => $this->user->name, 'email' => $this->user->email] : null,
+            'rfid' => $this->rfid,
         ];
     }
 }

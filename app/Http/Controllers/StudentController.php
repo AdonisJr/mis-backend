@@ -10,10 +10,9 @@ use App\Http\Requests\UpdateStudentRfidRequest;
 use App\Http\Resources\StudentResource;
 use App\Models\Student;
 use App\Support\ApplicableRequirementFinder;
+use App\Support\RfidCardRegistry;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 class StudentController extends Controller
@@ -121,12 +120,7 @@ class StudentController extends Controller
 
     private function saveStudentRfid(Student $student, string $rfid): void
     {
-        try {
-            $student->forceFill(['rfid' => $rfid])->save();
-        } catch (UniqueConstraintViolationException) {
-            // another request took the card between the request check and this write; the unique index is the final guard
-            throw ValidationException::withMessages(['rfid' => UpdateStudentRfidRequest::buildCardTakenMessage(Student::where('rfid', $rfid)->firstOrFail())]);
-        }
+        (new RfidCardRegistry($rfid))->assignTo($student);
     }
 
     protected function getSearchColumns(): array

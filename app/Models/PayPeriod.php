@@ -57,6 +57,30 @@ class PayPeriod extends Model
         return $this->belongsTo(PaySchedule::class);
     }
 
+    /**
+     * Employees whose pay schedule on the period's start date is this period's schedule, and who were not separated before it.
+     *
+     * @return list<int>
+     */
+    public function findMemberEmployeeIds(): array
+    {
+        $startDate = $this->start_date->toDateString();
+        $assignments = EmployeePaySchedule::whereDate('effective_from', '<=', $startDate)
+            ->orderBy('effective_from')
+            ->orderBy('id')
+            ->get(['employee_id', 'pay_schedule_id']);
+
+        // ordered oldest first, so the last assignment seen per employee is the one in force on the start date
+        $scheduleIdByEmployee = $assignments->mapWithKeys(fn (EmployeePaySchedule $assignment) => [$assignment->employee_id => (int) $assignment->pay_schedule_id]);
+        $memberIds = $scheduleIdByEmployee->filter(fn (int $scheduleId) => $scheduleId === (int) $this->pay_schedule_id)->keys()->all();
+
+        return Employee::whereIn('id', $memberIds)
+            ->where(fn ($query) => $query->whereNull('separation_date')->orWhereDate('separation_date', '>=', $startDate))
+            ->pluck('id')
+            ->map(fn ($employeeId) => (int) $employeeId)
+            ->all();
+    }
+
     public function isOpen(): bool
     {
         return $this->status === self::STATUS_OPEN;

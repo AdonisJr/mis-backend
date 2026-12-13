@@ -53,6 +53,11 @@ class RfidChannelAuthTest extends TestCase
         $this->assertAuthorised(User::factory()->registrar()->create());
     }
 
+    public function test_hr_is_authorised_for_the_private_rfid_channel(): void
+    {
+        $this->assertAuthorised(User::factory()->hr()->create());
+    }
+
     /**
      * @return array<string, array{string}>
      */

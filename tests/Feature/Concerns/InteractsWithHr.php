@@ -51,10 +51,10 @@ trait InteractsWithHr
 
     private const PAGE_META_KEYS = ['current_page', 'last_page', 'per_page', 'total'];
 
-    private const ROW_KEYS = ['id', 'employee_no', 'last_name', 'first_name', 'middle_name', 'suffix', 'department', 'position', 'employment_type', 'employment_status', 'hire_date', 'user'];
+    private const ROW_KEYS = ['id', 'employee_no', 'last_name', 'first_name', 'middle_name', 'suffix', 'department', 'position', 'employment_type', 'employment_status', 'hire_date', 'user', 'rfid'];
 
     private const EMPLOYEE_KEYS = [
-        'id', 'employee_no', 'last_name', 'first_name', 'middle_name', 'suffix', 'department', 'position', 'employment_type', 'employment_status', 'hire_date', 'user',
+        'id', 'employee_no', 'last_name', 'first_name', 'middle_name', 'suffix', 'department', 'position', 'employment_type', 'employment_status', 'hire_date', 'user', 'rfid',
         'sex', 'birth_date', 'civil_status', 'address', 'contact', 'personal_email', 'emergency_contact_name', 'emergency_contact_relationship', 'emergency_contact_number',
         'regularization_date', 'separation_date', 'separation_reason', 'tin', 'sss_no', 'philhealth_no', 'pagibig_mid', 'is_substituted_filing', 'is_minimum_wage_earner',
         'pay_basis', 'current_rate', 'payment_method', 'bank_name', 'bank_account_no', 'created_at', 'updated_at',

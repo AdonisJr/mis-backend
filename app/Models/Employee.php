@@ -45,6 +45,8 @@ class Employee extends Model
 
     public const TRANSACTION_ATTEMPTS = 3;
 
+    public const TIMEKEEPING_LOCKED_MESSAGE = 'The date is in a pay period that is already in payroll and cannot change.';
+
     /**
      * The attributes that are mass assignable.
      *
@@ -174,6 +176,36 @@ class Employee extends Model
         return $this->hasMany(EmployeeLoan::class);
     }
 
+    /** @return HasMany<EmployeeTimeLog, $this> */
+    public function timeLogs(): HasMany
+    {
+        return $this->hasMany(EmployeeTimeLog::class);
+    }
+
+    /** @return HasMany<EmployeeWorkSchedule, $this> */
+    public function workScheduleAssignments(): HasMany
+    {
+        return $this->hasMany(EmployeeWorkSchedule::class);
+    }
+
+    /** @return HasMany<EmployeeDailyRecord, $this> */
+    public function dailyRecords(): HasMany
+    {
+        return $this->hasMany(EmployeeDailyRecord::class);
+    }
+
+    /** @return HasMany<TimeCorrection, $this> */
+    public function timeCorrections(): HasMany
+    {
+        return $this->hasMany(TimeCorrection::class);
+    }
+
+    /** @return HasMany<OvertimeRequest, $this> */
+    public function overtimeRequests(): HasMany
+    {
+        return $this->hasMany(OvertimeRequest::class);
+    }
+
     /** @param Builder<Employee> $query */
     public function scopeActive(Builder $query): void
     {
@@ -220,6 +252,52 @@ class Employee extends Model
         $this->payScheduleAssignments()->create(['pay_schedule_id' => $defaultSchedule->id, 'effective_from' => $this->hire_date->toDateString()]);
     }
 
+    // inclusive on the effective date; whereDate for the same reason as the pay schedule lookup
+    public function findWorkScheduleAssignmentOn(CarbonInterface $date): ?EmployeeWorkSchedule
+    {
+        return $this->workScheduleAssignments()
+            ->whereDate('effective_from', '<=', $date->toDateString())
+            ->orderByDesc('effective_from')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    public function findLatestWorkScheduleAssignment(): ?EmployeeWorkSchedule
+    {
+        return $this->workScheduleAssignments()->orderByDesc('effective_from')->orderByDesc('id')->first();
+    }
+
+    public function assignDefaultWorkSchedule(): void
+    {
+        $defaultSchedule = WorkSchedule::findDefault();
+
+        if ($defaultSchedule === null) {
+            return;
+        }
+
+        $this->workScheduleAssignments()->create(['work_schedule_id' => $defaultSchedule->id, 'effective_from' => $this->hire_date->toDateString()]);
+    }
+
+    // a date is locked once a non-open period of the employee's pay schedule on that period's start covers it
+    public function isTimekeepingLockedOn(CarbonInterface $date): bool
+    {
+        $lockedPeriods = PayPeriod::where('status', '!=', PayPeriod::STATUS_OPEN)
+            ->whereDate('start_date', '<=', $date->toDateString())
+            ->whereDate('end_date', '>=', $date->toDateString())
+            ->get();
+
+        return $lockedPeriods->contains(fn (PayPeriod $period) => $this->isMemberOf($period));
+    }
+
+    private function isMemberOf(PayPeriod $period): bool
+    {
+        if ($this->separation_date !== null && $this->separation_date->toDateString() < $period->start_date->toDateString()) {
+            return false;
+        }
+
+        return (int) $this->findPayScheduleAssignmentOn($period->start_date)?->pay_schedule_id === (int) $period->pay_schedule_id;
+    }
+
     public function isSeparated(): bool
     {
         return $this->employment_status === self::STATUS_SEPARATED;
@@ -231,6 +309,9 @@ class Employee extends Model
             || $this->documents()->exists()
             || $this->contracts()->exists()
             || $this->recurringItems()->exists()
-            || $this->loans()->exists();
+            || $this->loans()->exists()
+            || $this->timeLogs()->exists()
+            || $this->timeCorrections()->exists()
+            || $this->overtimeRequests()->exists();
     }
 }

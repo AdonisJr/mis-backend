@@ -11,6 +11,19 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class PayPeriodResource extends JsonResource
 {
+    /** @return array<string, mixed> the period keys the timekeeping endpoints share */
+    public static function summarise(PayPeriod $payPeriod): array
+    {
+        return [
+            'id' => $payPeriod->id,
+            'pay_schedule_id' => $payPeriod->pay_schedule_id,
+            'start_date' => $payPeriod->start_date->toDateString(),
+            'end_date' => $payPeriod->end_date->toDateString(),
+            'pay_date' => $payPeriod->pay_date->toDateString(),
+            'status' => $payPeriod->status,
+        ];
+    }
+
     /**
      * Transform the resource into an array.
      *

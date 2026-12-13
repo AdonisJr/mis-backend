@@ -12,10 +12,12 @@ use App\Http\Resources\StudentAttendanceResource;
 use App\Http\Resources\StudentResource;
 use App\Http\Resources\TodayAttendanceRowResource;
 use App\Models\AttendanceScan;
+use App\Models\Employee;
 use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Notifications\AttendanceScanNotification;
 use App\Support\AttendanceScanRecorder;
+use App\Support\EmployeeScanRecorder;
 use App\Support\TodayAttendanceRoster;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -46,12 +48,24 @@ class AttendanceController extends Controller
 
     public function recordScan(RecordAttendanceScanRequest $request): JsonResponse
     {
+        // a student holding the card wins over an employee holding the same legacy UID
         $student = Student::where('rfid', $request->validated('rfid'))->first();
 
-        if (! $student) {
-            return response()->json(['message' => self::STUDENT_NOT_FOUND_MESSAGE], Response::HTTP_NOT_FOUND);
+        if ($student) {
+            return $this->recordStudentScan($request, $student);
         }
 
+        $employee = $request->findCardEmployee();
+
+        if ($employee) {
+            return $this->recordEmployeeScan($employee);
+        }
+
+        return response()->json(['message' => self::STUDENT_NOT_FOUND_MESSAGE], Response::HTTP_NOT_FOUND);
+    }
+
+    private function recordStudentScan(RecordAttendanceScanRequest $request, Student $student): JsonResponse
+    {
         $recorder = new AttendanceScanRecorder($student, $request->findActiveSchoolYear());
         $attendance = $recorder->record();
         $recordedScan = $recorder->findRecordedScan();
@@ -61,6 +75,19 @@ class AttendanceController extends Controller
             'student' => StudentResource::make($student->load(StudentController::CURRENT_ENROLLMENT_RELATIONS)),
             'attendance' => StudentAttendanceResource::make($attendance),
             'scan' => $recordedScan ? AttendanceScanResource::make($recordedScan) : null,
+        ]);
+    }
+
+    // the terminal reads only attendance.status, scan and student.first_name|last_name; an employee tap sends no notification
+    private function recordEmployeeScan(Employee $employee): JsonResponse
+    {
+        $recorder = new EmployeeScanRecorder($employee);
+        $recordedLog = $recorder->record();
+
+        return response()->json([
+            'student' => ['first_name' => $employee->first_name, 'last_name' => $employee->last_name],
+            'attendance' => ['date' => $recorder->resolveDate(), 'status' => $recorder->resolveStatus()],
+            'scan' => $recordedLog ? AttendanceScanResource::make($recordedLog) : null,
         ]);
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\NormalisesRfid;
 use App\Models\Student;
+use App\Support\RfidCardRegistry;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -37,7 +38,7 @@ class UpdateStudentRfidRequest extends FormRequest
      */
     public function after(): array
     {
-        return [fn (Validator $validator) => $this->rejectCardOfAnotherStudent($validator)];
+        return [fn (Validator $validator) => $this->rejectTakenCard($validator)];
     }
 
     public static function buildCardTakenMessage(Student $cardHolder): string
@@ -45,18 +46,16 @@ class UpdateStudentRfidRequest extends FormRequest
         return sprintf(self::CARD_TAKEN_MESSAGE, $cardHolder->buildFullName(), $cardHolder->lrn);
     }
 
-    private function rejectCardOfAnotherStudent(Validator $validator): void
+    private function rejectTakenCard(Validator $validator): void
     {
         if ($validator->errors()->isNotEmpty()) {
             return;
         }
 
-        $cardHolder = Student::where('rfid', $this->input('rfid'))->whereKeyNot($this->route('id'))->first();
+        $takenMessage = (new RfidCardRegistry($this->input('rfid')))->findTakenMessage(Student::class, (int) $this->route('id'));
 
-        if ($cardHolder === null) {
-            return;
+        if ($takenMessage !== null) {
+            $validator->errors()->add('rfid', $takenMessage);
         }
-
-        $validator->errors()->add('rfid', self::buildCardTakenMessage($cardHolder));
     }
 }
