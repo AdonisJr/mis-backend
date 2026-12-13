@@ -459,6 +459,9 @@ Route::prefix('mis')->group(function () {
         Route::get('/pay-periods/{id}/timekeeping-summary', [TimekeepingSummaryController::class, 'showSummary'])->whereNumber('id');
     });
 
+    // the leave routes have their own file so this one stays within the file-size limit
+    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(base_path('routes/hr-leave.php'));
+
     Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN])->group(function () {
         Route::put('/disbursement-vouchers/{id}/approve', [DisbursementVoucherController::class, 'approveVoucher'])->whereNumber('id');
         Route::post('/accounting-periods/reopen', [AccountingPeriodController::class, 'reopenPeriod']);

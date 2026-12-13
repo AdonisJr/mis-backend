@@ -5,12 +5,13 @@ namespace App\Support;
 use App\Models\EmployeeDailyRecord;
 use App\Models\EmployeeTimeLog;
 use App\Models\EmployeeWorkSchedule;
+use App\Models\LeaveRequest;
 use App\Models\TimeCorrection;
 use App\Models\WorkScheduleDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
-/** Derives one employee's record for one date from taps, the approved correction and approved overtime. */
+/** Derives one employee's record for one date from taps, the approved correction, approved overtime and approved paid leave. */
 class DailyRecordDeriver
 {
     private const TIME_FORMAT = 'H:i:s';
@@ -33,6 +34,7 @@ class DailyRecordDeriver
         private readonly ?TimeCorrection $correction,
         private readonly int $approvedOvertimeMinutes,
         private readonly bool $isToday,
+        private readonly ?LeaveRequest $paidLeave,
     ) {
         $this->scheduleDay = $this->assignment->workSchedule->findDayFor($this->date);
     }
@@ -42,7 +44,8 @@ class DailyRecordDeriver
     {
         $this->resolveTimes();
         $status = $this->resolveStatus();
-        $isMissingOut = ! $this->isToday && $this->firstIn !== null && $this->lastOut === null;
+        $isOnLeave = $status === EmployeeDailyRecord::STATUS_ON_LEAVE;
+        $isMissingOut = ! $isOnLeave && ! $this->isToday && $this->firstIn !== null && $this->lastOut === null;
         $isWorkdayPresent = $status === EmployeeDailyRecord::STATUS_PRESENT;
 
         return [
@@ -51,13 +54,14 @@ class DailyRecordDeriver
             'last_out' => $this->lastOut,
             'scheduled_start' => $this->scheduleDay?->start_time,
             'scheduled_end' => $this->scheduleDay?->end_time,
-            'late_minutes' => $isWorkdayPresent ? $this->countLateMinutes() : 0,
-            'undertime_minutes' => $isWorkdayPresent ? $this->countUndertimeMinutes() : 0,
+            'late_minutes' => $isWorkdayPresent && ! $this->isHalfDayLeave(LeaveRequest::PORTION_AM) ? $this->countLateMinutes() : 0,
+            'undertime_minutes' => $isWorkdayPresent && ! $this->isHalfDayLeave(LeaveRequest::PORTION_PM) ? $this->countUndertimeMinutes() : 0,
             'overtime_minutes' => min($this->approvedOvertimeMinutes, $this->countActualOvertime($status)),
             'is_missing_out' => $isMissingOut,
             'is_early_in' => $isWorkdayPresent && $this->firstIn < $this->scheduleDay->start_time,
             'is_cross_midnight' => $isMissingOut && $this->hasNextDayCarryOver,
             'is_corrected' => $this->correction !== null,
+            'is_half_day_leave' => $this->isHalfDayLeave() && in_array($status, [EmployeeDailyRecord::STATUS_PRESENT, EmployeeDailyRecord::STATUS_ABSENT], true),
         ];
     }
 
@@ -89,7 +93,19 @@ class DailyRecordDeriver
             return EmployeeDailyRecord::STATUS_REST_DAY;
         }
 
+        if ($this->paidLeave !== null && $this->paidLeave->half_day_portion === null) {
+            return EmployeeDailyRecord::STATUS_ON_LEAVE;
+        }
+
         return $this->firstIn === null ? EmployeeDailyRecord::STATUS_ABSENT : EmployeeDailyRecord::STATUS_PRESENT;
+    }
+
+    // a null portion asks whether the date is any half-day leave
+    private function isHalfDayLeave(?string $portion = null): bool
+    {
+        $leavePortion = $this->paidLeave?->half_day_portion;
+
+        return $leavePortion !== null && ($portion === null || $leavePortion === $portion);
     }
 
     private function countLateMinutes(): int
@@ -113,6 +129,8 @@ class DailyRecordDeriver
         }
 
         // a rest day or holiday has no scheduled end, so the whole worked span is overtime
-        return $status === EmployeeDailyRecord::STATUS_ABSENT ? 0 : WorkScheduleDay::countWholeMinutes($this->firstIn, $this->lastOut);
+        $isUnscheduledDay = in_array($status, [EmployeeDailyRecord::STATUS_REST_DAY, EmployeeDailyRecord::STATUS_HOLIDAY], true);
+
+        return $isUnscheduledDay ? WorkScheduleDay::countWholeMinutes($this->firstIn, $this->lastOut) : 0;
     }
 }

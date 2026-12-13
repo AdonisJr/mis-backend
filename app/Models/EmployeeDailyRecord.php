@@ -30,7 +30,7 @@ class EmployeeDailyRecord extends Model
     public const DERIVED_ATTRIBUTES = [
         'status', 'first_in', 'last_out', 'scheduled_start', 'scheduled_end',
         'late_minutes', 'undertime_minutes', 'overtime_minutes',
-        'is_missing_out', 'is_early_in', 'is_cross_midnight', 'is_corrected',
+        'is_missing_out', 'is_early_in', 'is_cross_midnight', 'is_corrected', 'is_half_day_leave',
     ];
 
     /**
@@ -55,6 +55,7 @@ class EmployeeDailyRecord extends Model
             'is_early_in' => 'boolean',
             'is_cross_midnight' => 'boolean',
             'is_corrected' => 'boolean',
+            'is_half_day_leave' => 'boolean',
         ];
     }
 

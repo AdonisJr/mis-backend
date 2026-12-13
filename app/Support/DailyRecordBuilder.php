@@ -7,6 +7,7 @@ use App\Models\EmployeeDailyRecord;
 use App\Models\EmployeeTimeLog;
 use App\Models\EmployeeWorkSchedule;
 use App\Models\Holiday;
+use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\PayPeriod;
 use App\Models\TimeCorrection;
@@ -37,6 +38,9 @@ class DailyRecordBuilder
 
     /** @var array<int, array<string, int>> */
     private array $overtimeByEmployee = [];
+
+    /** @var array<int, list<LeaveRequest>> */
+    private array $paidLeaveByEmployee = [];
 
     /** @var array<string, true> */
     private array $payHolidayDates = [];
@@ -118,6 +122,7 @@ class DailyRecordBuilder
         $this->loadLogs($employeeIds);
         $this->loadCorrectionsAndOvertime($employeeIds);
         $this->loadAssignments($employeeIds);
+        $this->loadPaidLeave($employeeIds);
         $this->payHolidayDates = Holiday::whereDate('date', '>=', $this->dateFrom->toDateString())
             ->whereDate('date', '<=', $this->buildTo->toDateString())
             ->whereIn('type', Holiday::PAY_HOLIDAY_TYPES)
@@ -162,6 +167,31 @@ class DailyRecordBuilder
             ->groupBy('employee_id')
             ->map(fn (Collection $requests) => $requests->groupBy(fn (OvertimeRequest $request) => $request->date->toDateString())->map(fn (Collection $dateRequests) => $dateRequests->sum(fn (OvertimeRequest $request) => $request->countMinutes()))->all())
             ->all();
+    }
+
+    /** @param list<int> $employeeIds */
+    private function loadPaidLeave(array $employeeIds): void
+    {
+        $this->paidLeaveByEmployee = LeaveRequest::whereIn('employee_id', $employeeIds)
+            ->where('status', LeaveRequest::STATUS_APPROVED)
+            ->where('is_paid', true)
+            ->whereDate('start_date', '<=', $this->buildTo->toDateString())
+            ->whereDate('end_date', '>=', $this->dateFrom->toDateString())
+            ->get()
+            ->groupBy('employee_id')
+            ->map(fn (Collection $leaveRequests) => $leaveRequests->all())
+            ->all();
+    }
+
+    private function findPaidLeave(Employee $employee, string $dateKey): ?LeaveRequest
+    {
+        foreach ($this->paidLeaveByEmployee[$employee->id] ?? [] as $leaveRequest) {
+            if ($leaveRequest->coversDate($dateKey)) {
+                return $leaveRequest;
+            }
+        }
+
+        return null;
     }
 
     /** @param list<int> $employeeIds */
@@ -256,6 +286,7 @@ class DailyRecordBuilder
             correction: $this->correctionsByEmployee[$employee->id][$dateKey] ?? null,
             approvedOvertimeMinutes: $this->overtimeByEmployee[$employee->id][$dateKey] ?? 0,
             isToday: $date->isSameDay(CarbonImmutable::today()),
+            paidLeave: $this->findPaidLeave($employee, $dateKey),
         );
         $now = now();
 

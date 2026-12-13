@@ -206,6 +206,18 @@ class Employee extends Model
         return $this->hasMany(OvertimeRequest::class);
     }
 
+    /** @return HasMany<LeaveBalance, $this> */
+    public function leaveBalances(): HasMany
+    {
+        return $this->hasMany(LeaveBalance::class);
+    }
+
+    /** @return HasMany<LeaveRequest, $this> */
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(LeaveRequest::class);
+    }
+
     /** @param Builder<Employee> $query */
     public function scopeActive(Builder $query): void
     {
@@ -289,6 +301,25 @@ class Employee extends Model
         return $lockedPeriods->contains(fn (PayPeriod $period) => $this->isMemberOf($period));
     }
 
+    // locked when any non-open period that overlaps the range and counts the employee covers it, rest days included
+    public function isTimekeepingLockedBetween(CarbonInterface $dateFrom, CarbonInterface $dateTo): bool
+    {
+        $lockedPeriods = PayPeriod::where('status', '!=', PayPeriod::STATUS_OPEN)
+            ->whereDate('start_date', '<=', $dateTo->toDateString())
+            ->whereDate('end_date', '>=', $dateFrom->toDateString())
+            ->get();
+
+        return $lockedPeriods->contains(fn (PayPeriod $period) => $this->isMemberOf($period));
+    }
+
+    public function isEmployedOn(CarbonInterface $date): bool
+    {
+        $dateKey = $date->toDateString();
+
+        return ($this->hire_date === null || $this->hire_date->toDateString() <= $dateKey)
+            && ($this->separation_date === null || $this->separation_date->toDateString() >= $dateKey);
+    }
+
     private function isMemberOf(PayPeriod $period): bool
     {
         if ($this->separation_date !== null && $this->separation_date->toDateString() < $period->start_date->toDateString()) {
@@ -312,6 +343,16 @@ class Employee extends Model
             || $this->loans()->exists()
             || $this->timeLogs()->exists()
             || $this->timeCorrections()->exists()
-            || $this->overtimeRequests()->exists();
+            || $this->overtimeRequests()->exists()
+            || $this->leaveRequests()->exists()
+            || $this->hasNonZeroLeaveEntry();
+    }
+
+    // empty balance rows and zero carry-over markers cascade away with the employee, so only a real amount is history
+    private function hasNonZeroLeaveEntry(): bool
+    {
+        return LeaveBalanceEntry::whereHas('balance', fn (Builder $balanceQuery) => $balanceQuery->where('employee_id', $this->id))
+            ->where('amount', '!=', 0)
+            ->exists();
     }
 }

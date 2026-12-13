@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Employee;
+use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\Role;
 use App\Models\TimeCorrection;
@@ -18,7 +19,7 @@ class TimekeepingDecisionAccess
 
     public function __construct(private readonly User $user) {}
 
-    public function canDecide(TimeCorrection|OvertimeRequest $timekeepingRequest): bool
+    public function canDecide(TimeCorrection|OvertimeRequest|LeaveRequest $timekeepingRequest): bool
     {
         if ($this->isRequester($timekeepingRequest) || $this->isSubject($timekeepingRequest->employee)) {
             return false;
@@ -28,7 +29,7 @@ class TimekeepingDecisionAccess
     }
 
     // checked in this order: the requester, then the subject of the record, then everyone else
-    public function resolveRefusalMessage(TimeCorrection|OvertimeRequest $timekeepingRequest): string
+    public function resolveRefusalMessage(TimeCorrection|OvertimeRequest|LeaveRequest $timekeepingRequest): string
     {
         if ($this->isRequester($timekeepingRequest)) {
             return self::SELF_DECISION_MESSAGE;
@@ -37,7 +38,7 @@ class TimekeepingDecisionAccess
         return $this->isSubject($timekeepingRequest->employee) ? self::SUBJECT_DECISION_MESSAGE : self::NOT_PERMITTED_MESSAGE;
     }
 
-    private function isRequester(TimeCorrection|OvertimeRequest $timekeepingRequest): bool
+    private function isRequester(TimeCorrection|OvertimeRequest|LeaveRequest $timekeepingRequest): bool
     {
         return (int) $timekeepingRequest->requested_by_user_id === $this->user->id;
     }
