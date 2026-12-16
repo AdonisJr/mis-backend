@@ -206,6 +206,24 @@ class Employee extends Model
         return $this->hasMany(OvertimeRequest::class);
     }
 
+    /** @return HasMany<PayrollRunLine, $this> */
+    public function payrollRunLines(): HasMany
+    {
+        return $this->hasMany(PayrollRunLine::class);
+    }
+
+    /** @return HasMany<PayrollRunMember, $this> */
+    public function payrollRunMembers(): HasMany
+    {
+        return $this->hasMany(PayrollRunMember::class);
+    }
+
+    /** @return HasMany<PayrollRunAdjustment, $this> */
+    public function payrollRunAdjustments(): HasMany
+    {
+        return $this->hasMany(PayrollRunAdjustment::class);
+    }
+
     /** @return HasMany<LeaveBalance, $this> */
     public function leaveBalances(): HasMany
     {
@@ -326,7 +344,23 @@ class Employee extends Model
             return false;
         }
 
-        return (int) $this->findPayScheduleAssignmentOn($period->start_date)?->pay_schedule_id === (int) $period->pay_schedule_id;
+        return (int) $this->findMemberAssignmentFor($period)?->pay_schedule_id === (int) $period->pay_schedule_id;
+    }
+
+    // the schedule in force on the period's start, else the first assignment when it starts inside the period; PayPeriod::findMemberEmployeeIds() uses the same rule
+    private function findMemberAssignmentFor(PayPeriod $period): ?EmployeePaySchedule
+    {
+        $inForce = $this->findPayScheduleAssignmentOn($period->start_date);
+
+        if ($inForce !== null) {
+            return $inForce;
+        }
+
+        return $this->payScheduleAssignments()
+            ->whereDate('effective_from', '<=', $period->end_date->toDateString())
+            ->orderBy('effective_from')
+            ->orderBy('id')
+            ->first();
     }
 
     public function isSeparated(): bool
@@ -345,6 +379,9 @@ class Employee extends Model
             || $this->timeCorrections()->exists()
             || $this->overtimeRequests()->exists()
             || $this->leaveRequests()->exists()
+            || $this->payrollRunLines()->exists()
+            || $this->payrollRunMembers()->exists()
+            || $this->payrollRunAdjustments()->exists()
             || $this->hasNonZeroLeaveEntry();
     }
 

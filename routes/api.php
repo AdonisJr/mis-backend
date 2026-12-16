@@ -462,6 +462,9 @@ Route::prefix('mis')->group(function () {
     // the leave routes have their own file so this one stays within the file-size limit
     Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(base_path('routes/hr-leave.php'));
 
+    // the payroll run routes; the approve route adds the admin-only role inside the file
+    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(base_path('routes/hr-payroll.php'));
+
     Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN])->group(function () {
         Route::put('/disbursement-vouchers/{id}/approve', [DisbursementVoucherController::class, 'approveVoucher'])->whereNumber('id');
         Route::post('/accounting-periods/reopen', [AccountingPeriodController::class, 'reopenPeriod']);

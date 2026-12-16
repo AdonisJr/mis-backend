@@ -56,8 +56,16 @@ class AdjustEmployeeLoanRequest extends FormRequest
             return;
         }
 
-        if (BigDecimal::of($this->input('amount'))->isGreaterThan(BigDecimal::of($loan->balance))) {
+        $amount = BigDecimal::of($this->input('amount'));
+
+        if ($amount->isGreaterThan(BigDecimal::of($loan->balance))) {
             $validator->errors()->add('amount', self::EXCEEDS_BALANCE_MESSAGE);
+
+            return;
+        }
+
+        if ($amount->isGreaterThan($loan->calculateAvailableBalance())) {
+            $validator->errors()->add('amount', EmployeeLoan::EXCEEDS_AVAILABLE_MESSAGE);
         }
     }
 }

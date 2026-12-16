@@ -9,6 +9,8 @@ use App\Http\Requests\StorePayItemTypeRequest;
 use App\Models\Account;
 use App\Models\EmployeeRecurringItem;
 use App\Models\PayItemType;
+use App\Models\PayrollRunAdjustment;
+use App\Models\PayrollRunItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\InteractsWithPayrollSetup;
 use Tests\TestCase;
@@ -243,5 +245,20 @@ class PayItemTypeCrudTest extends TestCase
         $this->withToken($adminToken)->deleteJson('/api/mis/accounts/'.$referencedAccount->id)
             ->assertUnprocessable()
             ->assertExactJson(['message' => AccountController::USED_DELETE_MESSAGE]);
+    }
+
+    public function test_a_type_used_by_a_payroll_run_item_or_adjustment_cannot_be_deleted(): void
+    {
+        $itemType = PayItemType::factory()->create();
+        PayrollRunItem::factory()->create(['pay_item_type_id' => $itemType->id]);
+        $adjustmentType = PayItemType::factory()->create();
+        PayrollRunAdjustment::factory()->create(['pay_item_type_id' => $adjustmentType->id]);
+
+        foreach ([$itemType, $adjustmentType] as $usedType) {
+            $this->withToken($this->hrToken)->getJson(self::PAY_ITEM_TYPES_URL.'/'.$usedType->id)->assertOk()->assertJsonPath('pay_item_type.is_used', true);
+            $this->withToken($this->hrToken)->deleteJson(self::PAY_ITEM_TYPES_URL.'/'.$usedType->id)
+                ->assertUnprocessable()
+                ->assertExactJson(['message' => PayItemTypeController::USED_DELETE_MESSAGE]);
+        }
     }
 }

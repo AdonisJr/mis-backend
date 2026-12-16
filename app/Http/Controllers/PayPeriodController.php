@@ -17,6 +17,8 @@ class PayPeriodController extends Controller
 {
     public const INACTIVE_SCHEDULE_MESSAGE = 'An inactive pay schedule cannot generate periods.';
 
+    public const HAS_RUN_MESSAGE = 'The pay period has a payroll run and cannot be deleted.';
+
     public const NOT_OPEN_MESSAGE = 'Only an open pay period can be deleted.';
 
     public function listPeriods(ListPayPeriodsRequest $request, int $id): JsonResponse
@@ -78,6 +80,10 @@ class PayPeriodController extends Controller
 
         if (! $period->isOpen()) {
             return response()->json(['message' => self::NOT_OPEN_MESSAGE], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ($period->payrollRuns()->exists()) {
+            return response()->json(['message' => self::HAS_RUN_MESSAGE], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $period->delete();

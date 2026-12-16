@@ -53,6 +53,8 @@ class Role extends Model
 
     public const HR_ROLES = [self::ADMIN, self::HR];
 
+    public const PAYROLL_APPROVER_ROLES = [self::ADMIN];
+
     // the card-assignment relay: the registry roles plus hr, who assign employee cards
     public const RFID_ASSIGN_ROLES = [self::ADMIN, self::REGISTRAR, self::HR];
 

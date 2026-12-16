@@ -95,16 +95,22 @@ class OvertimeRequestController extends Controller
 
     private function decide(DecideOvertimeRequestRequest $request, string $toStatus): JsonResponse
     {
-        $decided = DB::transaction(fn () => $this->decideWithinLock($request, $toStatus), OvertimeRequest::TRANSACTION_ATTEMPTS);
+        // read before the transaction opens: the lock below must be its first statement, or the snapshot predates the wait
+        $employeeId = OvertimeRequest::findOrFail($request->route('id'))->employee_id;
+        $decided = DB::transaction(function () use ($request, $toStatus, $employeeId) {
+            Employee::lockForUpdate()->findOrFail($employeeId);
+
+            return $this->decideWithinLock($request, $toStatus);
+        }, OvertimeRequest::TRANSACTION_ATTEMPTS);
 
         return $decided instanceof JsonResponse ? $decided : $this->buildDetailResponse($decided->load(self::DETAIL_RELATIONS));
     }
 
-    // lock order: employee, then the request row, then the pay periods read by the lock check
+    // the employee is already locked by decide(); then the request row, then the pay periods read by the lock check
     private function decideWithinLock(DecideOvertimeRequestRequest $request, string $toStatus): OvertimeRequest|JsonResponse
     {
-        $employee = Employee::lockForUpdate()->findOrFail(OvertimeRequest::findOrFail($request->route('id'))->employee_id);
-        $overtimeRequest = OvertimeRequest::lockForUpdate()->findOrFail($request->route('id'));
+        $overtimeRequest = OvertimeRequest::with('employee')->lockForUpdate()->findOrFail($request->route('id'));
+        $employee = $overtimeRequest->employee;
 
         if (! $overtimeRequest->isPending()) {
             return $this->buildRefusal(TimeCorrectionController::NOT_PENDING_MESSAGE);

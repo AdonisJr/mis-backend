@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateAccountRequest;
 use App\Models\Account;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
+use App\Models\PayrollRunItem;
 use App\Models\PostingMapping;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -144,5 +145,16 @@ class AccountUsageTest extends TestCase
         JournalLine::factory()->for(JournalEntry::factory(), 'entry')->for($account)->create();
 
         return $account;
+    }
+
+    public function test_an_account_frozen_on_a_payroll_run_item_is_used(): void
+    {
+        $account = Account::factory()->create(['type' => 'expense', 'subtype' => 'operating_expense']);
+        PayrollRunItem::factory()->create(['account_id' => $account->id]);
+
+        $this->withToken($this->adminToken)->getJson(self::ACCOUNTS_URL.'/'.$account->id)->assertOk()->assertJsonPath('account.is_used', true);
+        $this->withToken($this->adminToken)->deleteJson(self::ACCOUNTS_URL.'/'.$account->id)
+            ->assertUnprocessable()
+            ->assertJsonPath('message', AccountController::USED_DELETE_MESSAGE);
     }
 }
