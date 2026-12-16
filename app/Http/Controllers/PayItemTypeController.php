@@ -21,7 +21,7 @@ class PayItemTypeController extends Controller
 
     public const SYSTEM_DELETE_MESSAGE = 'A system pay item type cannot be deleted.';
 
-    public const USED_DELETE_MESSAGE = 'The pay item type is used by a recurring item or loan and cannot be deleted.';
+    public const USED_DELETE_MESSAGE = 'The pay item type is used by a recurring item, loan or payroll run and cannot be deleted.';
 
     private const SEARCH_COLUMNS = ['code', 'name'];
 
@@ -30,7 +30,7 @@ class PayItemTypeController extends Controller
     public function listTypes(ListPayItemTypesRequest $request): JsonResponse
     {
         $listQuery = PayItemType::with(self::RELATIONS)
-            ->withExists(['recurringItems', 'loans'])
+            ->withExists(['recurringItems', 'loans', 'payrollRunItems', 'payrollRunAdjustments'])
             ->when($request->filled('kind'), fn ($query) => $query->where('kind', $request->validated('kind')))
             // earning sorts after deduction alphabetically, and the catalog lists earnings first
             ->orderByDesc('kind')

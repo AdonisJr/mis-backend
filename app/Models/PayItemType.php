@@ -51,6 +51,10 @@ class PayItemType extends Model
 
     public const LOANS_FLAG_ATTRIBUTE = 'loans_exists';
 
+    public const RUN_ITEMS_FLAG_ATTRIBUTE = 'payroll_run_items_exists';
+
+    public const RUN_ADJUSTMENTS_FLAG_ATTRIBUTE = 'payroll_run_adjustments_exists';
+
     /**
      * The attributes that are mass assignable.
      *
@@ -109,6 +113,18 @@ class PayItemType extends Model
         return $this->hasMany(EmployeeLoan::class);
     }
 
+    /** @return HasMany<PayrollRunItem, $this> */
+    public function payrollRunItems(): HasMany
+    {
+        return $this->hasMany(PayrollRunItem::class);
+    }
+
+    /** @return HasMany<PayrollRunAdjustment, $this> */
+    public function payrollRunAdjustments(): HasMany
+    {
+        return $this->hasMany(PayrollRunAdjustment::class);
+    }
+
     /** @param Builder<PayItemType> $query */
     public function scopeWithSameName(Builder $query, string $name): void
     {
@@ -143,11 +159,14 @@ class PayItemType extends Model
 
     public function isUsed(): bool
     {
-        // the list preloads both flags with withExists, so a list needs no query per row
-        if (array_key_exists(self::RECURRING_FLAG_ATTRIBUTE, $this->attributes) && array_key_exists(self::LOANS_FLAG_ATTRIBUTE, $this->attributes)) {
-            return (bool) $this->attributes[self::RECURRING_FLAG_ATTRIBUTE] || (bool) $this->attributes[self::LOANS_FLAG_ATTRIBUTE];
+        // the list preloads the flags with withExists, so a list needs no query per row
+        if (array_key_exists(self::RECURRING_FLAG_ATTRIBUTE, $this->attributes) && array_key_exists(self::RUN_ADJUSTMENTS_FLAG_ATTRIBUTE, $this->attributes)) {
+            return (bool) $this->attributes[self::RECURRING_FLAG_ATTRIBUTE]
+                || (bool) $this->attributes[self::LOANS_FLAG_ATTRIBUTE]
+                || (bool) $this->attributes[self::RUN_ITEMS_FLAG_ATTRIBUTE]
+                || (bool) $this->attributes[self::RUN_ADJUSTMENTS_FLAG_ATTRIBUTE];
         }
 
-        return $this->recurringItems()->exists() || $this->loans()->exists();
+        return $this->recurringItems()->exists() || $this->loans()->exists() || $this->payrollRunItems()->exists() || $this->payrollRunAdjustments()->exists();
     }
 }

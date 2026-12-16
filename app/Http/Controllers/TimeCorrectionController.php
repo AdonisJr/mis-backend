@@ -105,16 +105,22 @@ class TimeCorrectionController extends Controller
 
     private function decide(DecideTimeCorrectionRequest $request, string $toStatus): JsonResponse
     {
-        $decided = DB::transaction(fn () => $this->decideWithinLock($request, $toStatus), TimeCorrection::TRANSACTION_ATTEMPTS);
+        // read before the transaction opens: the lock below must be its first statement, or the snapshot predates the wait
+        $employeeId = TimeCorrection::findOrFail($request->route('id'))->employee_id;
+        $decided = DB::transaction(function () use ($request, $toStatus, $employeeId) {
+            Employee::lockForUpdate()->findOrFail($employeeId);
+
+            return $this->decideWithinLock($request, $toStatus);
+        }, TimeCorrection::TRANSACTION_ATTEMPTS);
 
         return $decided instanceof JsonResponse ? $decided : $this->buildDetailResponse($decided->load(self::DETAIL_RELATIONS));
     }
 
-    // lock order: employee, then the correction row, then the pay periods read by the lock check
+    // the employee is already locked by decide(); then the correction row, then the pay periods read by the lock check
     private function decideWithinLock(DecideTimeCorrectionRequest $request, string $toStatus): TimeCorrection|JsonResponse
     {
-        $employee = Employee::lockForUpdate()->findOrFail(TimeCorrection::findOrFail($request->route('id'))->employee_id);
-        $correction = TimeCorrection::lockForUpdate()->findOrFail($request->route('id'));
+        $correction = TimeCorrection::with('employee')->lockForUpdate()->findOrFail($request->route('id'));
+        $employee = $correction->employee;
 
         if (! $correction->isPending()) {
             return $this->buildRefusal(self::NOT_PENDING_MESSAGE);

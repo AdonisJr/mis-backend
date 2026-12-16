@@ -36,7 +36,7 @@ trait InteractsWithPayrollSetup
         'account', 'is_system', 'is_used', 'is_loan_eligible', 'created_at', 'updated_at',
     ];
 
-    private const RECURRING_ITEM_KEYS = ['id', 'employee_id', 'pay_item_type', 'amount', 'amount_basis', 'start_date', 'end_date', 'cutoff', 'created_at', 'updated_at'];
+    private const RECURRING_ITEM_KEYS = ['id', 'employee_id', 'pay_item_type', 'amount', 'amount_basis', 'start_date', 'end_date', 'cutoff', 'is_locked', 'min_end_date', 'created_at', 'updated_at'];
 
     private const LOAN_KEYS = [
         'id', 'employee_id', 'pay_item_type', 'principal', 'amortization', 'start_date', 'number_of_payments', 'remaining_payments',

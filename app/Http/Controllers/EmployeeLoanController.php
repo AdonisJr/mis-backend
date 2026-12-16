@@ -23,7 +23,7 @@ class EmployeeLoanController extends Controller
 
     public function listLoans(int $id): JsonResponse
     {
-        $loans = Employee::findOrFail($id)->loans()->with('payItemType')->withExists('payments')->orderByDesc('start_date')->orderByDesc('id')->get();
+        $loans = Employee::findOrFail($id)->loans()->with('payItemType')->withExists(['payments', 'reservedPayrollItems'])->orderByDesc('start_date')->orderByDesc('id')->get();
 
         return response()->json(['loans' => EmployeeLoanResource::collection($loans)]);
     }
@@ -47,9 +47,10 @@ class EmployeeLoanController extends Controller
 
     public function updateLoan(UpdateEmployeeLoanRequest $request, int $id): JsonResponse
     {
-        EmployeeLoan::findOrFail($id);
+        // read before the transaction opens, so the employee lock is its first statement
+        $employeeId = EmployeeLoan::findOrFail($id)->employee_id;
 
-        return DB::transaction(fn () => $this->updateWithinLock($request, $id), PaySchedule::TRANSACTION_ATTEMPTS);
+        return DB::transaction(fn () => $this->updateWithinLock($request, $id, $employeeId), PaySchedule::TRANSACTION_ATTEMPTS);
     }
 
     public function cancelLoan(int $id): JsonResponse
@@ -73,15 +74,19 @@ class EmployeeLoanController extends Controller
         return $loan;
     }
 
-    private function updateWithinLock(UpdateEmployeeLoanRequest $request, int $id): JsonResponse
+    private function updateWithinLock(UpdateEmployeeLoanRequest $request, int $id, int $employeeId): JsonResponse
     {
-        $employee = Employee::lockForUpdate()->findOrFail(EmployeeLoan::findOrFail($id)->employee_id);
+        $employee = Employee::lockForUpdate()->findOrFail($employeeId);
 
         if ($employee->isSeparated()) {
             return $this->buildRefusal(HrEmployeeController::SEPARATED_EDIT_MESSAGE);
         }
 
         $loan = EmployeeLoan::lockForUpdate()->findOrFail($id);
+
+        if ($loan->isActive() && $loan->hasReservedPayrollItems()) {
+            return $this->buildRefusal(EmployeeLoan::RESERVED_MESSAGE);
+        }
 
         if (! $loan->isEditable()) {
             return $this->buildRefusal(self::NOT_EDITABLE_MESSAGE);
@@ -98,6 +103,10 @@ class EmployeeLoanController extends Controller
 
         if (! $loan->isActive()) {
             return $this->buildRefusal(self::NOT_CANCELLABLE_MESSAGE);
+        }
+
+        if ($loan->hasReservedPayrollItems()) {
+            return $this->buildRefusal(EmployeeLoan::RESERVED_MESSAGE);
         }
 
         $loan->forceFill(['status' => EmployeeLoan::STATUS_CANCELLED, 'cancelled_at' => now()])->save();

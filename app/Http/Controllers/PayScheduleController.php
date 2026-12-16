@@ -9,7 +9,6 @@ use App\Http\Requests\StoreDepartmentRequest;
 use App\Http\Requests\StorePayScheduleRequest;
 use App\Http\Requests\UpdatePayScheduleRequest;
 use App\Http\Resources\PayScheduleResource;
-use App\Models\PayPeriod;
 use App\Models\PaySchedule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +33,7 @@ class PayScheduleController extends Controller
             ->withExists([
                 'employeeAssignments',
                 'periods as '.PaySchedule::PERIODS_FLAG_ATTRIBUTE,
-                'periods as '.PaySchedule::LOCKED_PERIOD_FLAG_ATTRIBUTE => fn ($query) => $query->where('status', '!=', PayPeriod::STATUS_OPEN),
+                'periods as '.PaySchedule::LOCKED_PERIOD_FLAG_ATTRIBUTE => fn ($query) => $query->inPayroll(),
             ])
             ->when($request->filled('status'), fn ($query) => $query->where('is_active', $request->validated('status') === ListProgramsRequest::STATUS_ACTIVE))
             ->orderBy('name')

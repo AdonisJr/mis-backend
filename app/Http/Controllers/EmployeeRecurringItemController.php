@@ -37,8 +37,13 @@ class EmployeeRecurringItemController extends Controller
 
     public function updateItem(UpdateEmployeeRecurringItemRequest $request, int $id): JsonResponse
     {
-        EmployeeRecurringItem::findOrFail($id);
-        $item = DB::transaction(fn () => $this->updateWithinLock($request, $id), PaySchedule::TRANSACTION_ATTEMPTS);
+        // read before the transaction opens, so the employee lock is its first statement
+        $employeeId = EmployeeRecurringItem::findOrFail($id)->employee_id;
+        $item = DB::transaction(fn () => $this->updateWithinLock($request, $id, $employeeId), PaySchedule::TRANSACTION_ATTEMPTS);
+
+        if ($item instanceof JsonResponse) {
+            return $item;
+        }
 
         if ($item === null) {
             return $this->buildSeparatedRefusal();
@@ -49,9 +54,10 @@ class EmployeeRecurringItemController extends Controller
 
     public function deleteItem(int $id): Response
     {
-        EmployeeRecurringItem::findOrFail($id)->delete();
+        $employeeId = EmployeeRecurringItem::findOrFail($id)->employee_id;
+        $refusal = DB::transaction(fn () => $this->deleteWithinLock($id, $employeeId), PaySchedule::TRANSACTION_ATTEMPTS);
 
-        return response()->noContent();
+        return $refusal ?? response()->noContent();
     }
 
     private function createWithinLock(StoreEmployeeRecurringItemRequest $request, int $id): ?EmployeeRecurringItem
@@ -65,18 +71,40 @@ class EmployeeRecurringItemController extends Controller
         return $employee->recurringItems()->create($this->buildItemAttributes($request));
     }
 
-    private function updateWithinLock(UpdateEmployeeRecurringItemRequest $request, int $id): ?EmployeeRecurringItem
+    private function updateWithinLock(UpdateEmployeeRecurringItemRequest $request, int $id, int $employeeId): EmployeeRecurringItem|JsonResponse|null
     {
-        $employee = Employee::lockForUpdate()->findOrFail(EmployeeRecurringItem::findOrFail($id)->employee_id);
+        $employee = Employee::lockForUpdate()->findOrFail($employeeId);
 
         if ($employee->isSeparated()) {
             return null;
         }
 
         $item = EmployeeRecurringItem::lockForUpdate()->findOrFail($id);
-        $item->update($this->buildItemAttributes($request));
+        $attributes = $this->buildItemAttributes($request);
+        $lockError = $item->findLockError($attributes);
+
+        if ($lockError !== null) {
+            return response()->json($lockError, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $item->update($attributes);
 
         return $item;
+    }
+
+    // lock order: employee, then the item; an item an approved payroll run used stays as the payslip history
+    private function deleteWithinLock(int $id, int $employeeId): ?JsonResponse
+    {
+        Employee::lockForUpdate()->findOrFail($employeeId);
+        $item = EmployeeRecurringItem::lockForUpdate()->findOrFail($id);
+
+        if ($item->findLockedThrough() !== null) {
+            return response()->json(['message' => EmployeeRecurringItem::LOCKED_MESSAGE], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $item->delete();
+
+        return null;
     }
 
     /** @return array<string, mixed> the item columns; an optional end date left out of the body is cleared */

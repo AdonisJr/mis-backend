@@ -18,6 +18,8 @@ class EmployeeRecurringItemResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $lockedThrough = $this->findLockedThrough();
+
         return [
             'id' => $this->id,
             'employee_id' => $this->employee_id,
@@ -32,6 +34,8 @@ class EmployeeRecurringItemResource extends JsonResource
             'start_date' => $this->start_date->toDateString(),
             'end_date' => $this->end_date?->toDateString(),
             'cutoff' => $this->cutoff,
+            'is_locked' => $lockedThrough !== null,
+            'min_end_date' => $lockedThrough,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

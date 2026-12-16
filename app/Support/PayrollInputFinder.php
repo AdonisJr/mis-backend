@@ -8,8 +8,6 @@ use App\Models\EmployeeRecurringItem;
 use App\Models\PayPeriod;
 use App\Models\PaySchedule;
 use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
-use Carbon\CarbonImmutable;
 
 /**
  * Entry point for MIS-54 payroll: the recurring items and loan amortizations that apply to one employee in one pay period.
@@ -60,13 +58,25 @@ class PayrollInputFinder
             ->orderBy('id')
             ->get();
 
-        return $loans->map(fn (EmployeeLoan $loan) => [
+        return $loans->map(fn (EmployeeLoan $loan) => $this->describeLoan($loan))
+            ->filter(fn (array $amortization) => BigDecimal::of($amortization['amount'])->isPositive())
+            ->values()
+            ->all();
+    }
+
+    /** @return array{employee_loan_id: int, pay_item_type_id: int, code: string, amount: string, balance: string} */
+    private function describeLoan(EmployeeLoan $loan): array
+    {
+        // an approved run that is not paid yet already holds part of the balance
+        $amount = BigDecimal::min(BigDecimal::of($loan->amortization), $loan->calculateAvailableBalance());
+
+        return [
             'employee_loan_id' => $loan->id,
             'pay_item_type_id' => $loan->pay_item_type_id,
             'code' => $loan->payItemType->code,
-            'amount' => AssessmentCalculator::formatMoney($loan->calculateAmortizationDue()),
+            'amount' => AssessmentCalculator::formatMoney($amount),
             'balance' => $loan->balance,
-        ])->all();
+        ];
     }
 
     private function isCutoffMatching(EmployeeRecurringItem $item): bool
@@ -84,25 +94,11 @@ class PayrollInputFinder
     {
         $amount = BigDecimal::of($item->amount);
 
-        if ($item->amount_basis === EmployeeRecurringItem::AMOUNT_BASIS_PER_PERIOD) {
+        // a first or second cut-off item belongs to one period, so it takes the whole monthly amount
+        if ($item->amount_basis === EmployeeRecurringItem::AMOUNT_BASIS_PER_PERIOD || $item->cutoff !== EmployeeRecurringItem::CUTOFF_EVERY) {
             return $amount;
         }
 
-        $periodCount = $this->countMonthPeriods($item);
-        $share = $amount->dividedBy($periodCount, AssessmentCalculator::MONEY_SCALE, RoundingMode::HalfUp);
-
-        // the last period of the month takes the rounding remainder, so the shares add up to the monthly amount
-        return $this->period->cutoff_index >= $periodCount ? $amount->minus($share->multipliedBy($periodCount - 1)) : $share;
-    }
-
-    private function countMonthPeriods(EmployeeRecurringItem $item): int
-    {
-        if ($item->cutoff !== EmployeeRecurringItem::CUTOFF_EVERY) {
-            return 1;
-        }
-
-        $monthStart = CarbonImmutable::instance($this->period->end_date)->startOfMonth();
-
-        return (new PayPeriodGenerator($this->period->paySchedule))->countPeriodsInMonth($monthStart);
+        return (new PayPeriodShare($this->period))->splitMonthlyAmount($amount);
     }
 }

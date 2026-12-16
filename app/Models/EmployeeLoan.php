@@ -6,6 +6,7 @@ use App\Support\AssessmentCalculator;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Database\Factories\EmployeeLoanFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,6 +27,12 @@ class EmployeeLoan extends Model
     public const STATUSES = [self::STATUS_ACTIVE, self::STATUS_PAID, self::STATUS_CANCELLED];
 
     public const PAYMENTS_FLAG_ATTRIBUTE = 'payments_exists';
+
+    public const RESERVED_FLAG_ATTRIBUTE = 'reserved_payroll_items_exists';
+
+    public const RESERVED_MESSAGE = 'The loan has an approved payroll deduction that is not paid yet.';
+
+    public const EXCEEDS_AVAILABLE_MESSAGE = 'The amount cannot be greater than the balance less approved payroll deductions.';
 
     public const NOT_ACTIVE_MESSAGE = 'The loan is not active.';
 
@@ -81,6 +88,14 @@ class EmployeeLoan extends Model
         return $this->hasMany(EmployeeLoanPayment::class)->orderBy('id');
     }
 
+    // items of approved payroll runs that are not paid yet: they will take their amount from the balance
+    /** @return HasMany<PayrollRunItem, $this> */
+    public function reservedPayrollItems(): HasMany
+    {
+        return $this->hasMany(PayrollRunItem::class)
+            ->whereHas('line.run', fn (Builder $runQuery) => $runQuery->whereIn('payroll_runs.status', PayrollRun::UNPAID_STATUSES));
+    }
+
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
@@ -88,16 +103,36 @@ class EmployeeLoan extends Model
 
     public function isEditable(): bool
     {
-        if (! $this->isActive()) {
-            return false;
-        }
+        return $this->isActive() && ! $this->hasPayments() && ! $this->hasReservedPayrollItems();
+    }
 
-        // the list preloads the flag with withExists, so a list needs no query per row
+    // the lists preload both flags with withExists, so a list needs no query per row
+    public function hasPayments(): bool
+    {
         if (array_key_exists(self::PAYMENTS_FLAG_ATTRIBUTE, $this->attributes)) {
-            return ! $this->attributes[self::PAYMENTS_FLAG_ATTRIBUTE];
+            return (bool) $this->attributes[self::PAYMENTS_FLAG_ATTRIBUTE];
         }
 
-        return ! $this->payments()->exists();
+        return $this->payments()->exists();
+    }
+
+    public function hasReservedPayrollItems(): bool
+    {
+        if (array_key_exists(self::RESERVED_FLAG_ATTRIBUTE, $this->attributes)) {
+            return (bool) $this->attributes[self::RESERVED_FLAG_ATTRIBUTE];
+        }
+
+        return $this->reservedPayrollItems()->exists();
+    }
+
+    public function calculateReservedAmount(): BigDecimal
+    {
+        return $this->reservedPayrollItems()->pluck('amount')->reduce(fn (BigDecimal $total, string $amount) => $total->plus($amount), BigDecimal::zero());
+    }
+
+    public function calculateAvailableBalance(): BigDecimal
+    {
+        return BigDecimal::max(BigDecimal::of($this->balance)->minus($this->calculateReservedAmount()), BigDecimal::zero());
     }
 
     public function countPayments(): int

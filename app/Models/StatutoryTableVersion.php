@@ -149,10 +149,16 @@ class StatutoryTableVersion extends Model
         return $this->status === self::STATUS_ACTIVE;
     }
 
+    // a version is locked once a line of a locking run (approved; MIS-55 adds posted and paid) froze it
     public function isLockedByPayroll(): bool
     {
-        // posted payroll usage is wired by MIS-54 / MIS-55; until then only the active status locks a version
-        return false;
+        return PayrollRunLine::whereHas('run', fn (Builder $runQuery) => $runQuery->locking())
+            ->where(fn (Builder $versionQuery) => $versionQuery
+                ->where('sss_version_id', $this->id)
+                ->orWhere('philhealth_version_id', $this->id)
+                ->orWhere('pagibig_version_id', $this->id)
+                ->orWhere('withholding_version_id', $this->id))
+            ->exists();
     }
 
     public function isEditable(): bool

@@ -6,6 +6,7 @@ use App\Http\Controllers\PayScheduleController;
 use App\Http\Requests\StoreDepartmentRequest;
 use App\Models\Employee;
 use App\Models\PayPeriod;
+use App\Models\PayrollRun;
 use App\Models\PaySchedule;
 use App\Models\WithholdingTaxBracket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -200,5 +201,19 @@ class PayScheduleCrudTest extends TestCase
             ->assertJsonPath('pay_schedule.frequency', 'weekly')
             ->assertJsonPath('pay_schedule.first_cutoff_end_day', null)
             ->assertJsonPath('pay_schedule.pay_weekday', 3);
+    }
+
+    public function test_a_schedule_whose_open_period_has_a_cancelled_run_cannot_be_deleted(): void
+    {
+        $schedule = PaySchedule::factory()->create();
+        $period = PayPeriod::factory()->create(['pay_schedule_id' => $schedule->id]);
+        PayrollRun::factory()->regular($period)->cancelled()->create();
+
+        $this->withToken($this->hrToken)->deleteJson(self::PAY_SCHEDULES_URL.'/'.$schedule->id)
+            ->assertUnprocessable()
+            ->assertExactJson(['message' => PayScheduleController::USED_DELETE_MESSAGE]);
+
+        $this->assertDatabaseHas('pay_schedules', ['id' => $schedule->id]);
+        $this->assertSame(1, $schedule->periods()->count());
     }
 }
