@@ -27,7 +27,7 @@ class HrEmployeeController extends Controller
 
     public const SEPARATED_DELETE_MESSAGE = 'A separated employee is kept and cannot be deleted.';
 
-    public const HAS_HISTORY_MESSAGE = 'The employee has rate changes, documents, contracts, recurring items, loans or time records and cannot be deleted.';
+    public const HAS_HISTORY_MESSAGE = 'The employee has rate changes, documents, contracts, recurring items, loans, time records or leave records and cannot be deleted.';
 
     public const ALREADY_SEPARATED_MESSAGE = 'The employee is already separated.';
 

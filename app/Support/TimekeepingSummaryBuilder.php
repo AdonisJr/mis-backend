@@ -33,7 +33,7 @@ class TimekeepingSummaryBuilder
     }
 
     /**
-     * @return list<array{employee: Employee, days_worked: int, absences: int, rest_days: int, holidays: int, on_leave_days: int, late_minutes: int, undertime_minutes: int, overtime_minutes: array{regular: int, rest_day: int, holiday: int}, missing_out_days: int, is_locked: bool}>
+     * @return list<array{employee: Employee, days_worked: int, absences: int, rest_days: int, holidays: int, on_leave_days: int|float, late_minutes: int, undertime_minutes: int, overtime_minutes: array{regular: int, rest_day: int, holiday: int}, missing_out_days: int, is_locked: bool}>
      */
     public function build(): array
     {
@@ -51,7 +51,7 @@ class TimekeepingSummaryBuilder
 
     /**
      * @param  Collection<string, EmployeeDailyRecord>  $records
-     * @return array{employee: Employee, days_worked: int, absences: int, rest_days: int, holidays: int, on_leave_days: int, late_minutes: int, undertime_minutes: int, overtime_minutes: array{regular: int, rest_day: int, holiday: int}, missing_out_days: int, is_locked: bool}
+     * @return array{employee: Employee, days_worked: int, absences: int, rest_days: int, holidays: int, on_leave_days: int|float, late_minutes: int, undertime_minutes: int, overtime_minutes: array{regular: int, rest_day: int, holiday: int}, missing_out_days: int, is_locked: bool}
      */
     private function summariseEmployee(Employee $employee, Collection $records): array
     {
@@ -61,13 +61,22 @@ class TimekeepingSummaryBuilder
             'absences' => $this->countStatus($records, EmployeeDailyRecord::STATUS_ABSENT),
             'rest_days' => $this->countStatus($records, EmployeeDailyRecord::STATUS_REST_DAY),
             'holidays' => $this->countStatus($records, EmployeeDailyRecord::STATUS_HOLIDAY),
-            'on_leave_days' => $this->countStatus($records, EmployeeDailyRecord::STATUS_ON_LEAVE),
+            'on_leave_days' => $this->countLeaveDays($records),
             'late_minutes' => (int) $records->sum('late_minutes'),
             'undertime_minutes' => (int) $records->sum('undertime_minutes'),
             'overtime_minutes' => $this->sumOvertime($records),
             'missing_out_days' => $records->where('is_missing_out', true)->count(),
             'is_locked' => ! $this->payPeriod->isOpen(),
         ];
+    }
+
+    // a half-day leave date counts 0.5; the figure is a whole number unless a half remains
+    /** @param Collection<string, EmployeeDailyRecord> $records */
+    private function countLeaveDays(Collection $records): int|float
+    {
+        $leaveDays = $this->countStatus($records, EmployeeDailyRecord::STATUS_ON_LEAVE) + $records->where('is_half_day_leave', true)->count() / 2;
+
+        return floor($leaveDays) === $leaveDays ? (int) $leaveDays : $leaveDays;
     }
 
     /** @param Collection<string, EmployeeDailyRecord> $records */
