@@ -36,25 +36,29 @@ class LeaveRequestDecisionController extends Controller
 
     public function approveRequest(DecideLeaveRequestRequest $request, int $id): JsonResponse
     {
-        return $this->finish(DB::transaction(fn () => $this->approveWithinLock($id), LeaveRequest::TRANSACTION_ATTEMPTS));
+        $employeeId = LeaveRequest::findOrFail($id)->employee_id;
+
+        return $this->finish(DB::transaction(fn () => $this->approveWithinLock($id, $employeeId), LeaveRequest::TRANSACTION_ATTEMPTS));
     }
 
     public function rejectRequest(DecideLeaveRequestRequest $request, int $id): JsonResponse
     {
-        return $this->finish(DB::transaction(fn () => $this->rejectWithinLock($id), LeaveRequest::TRANSACTION_ATTEMPTS));
+        $employeeId = LeaveRequest::findOrFail($id)->employee_id;
+
+        return $this->finish(DB::transaction(fn () => $this->rejectWithinLock($id, $employeeId), LeaveRequest::TRANSACTION_ATTEMPTS));
     }
 
     public function cancelRequest(int $id): JsonResponse
     {
-        LeaveRequest::findOrFail($id);
+        $employeeId = LeaveRequest::findOrFail($id)->employee_id;
 
-        return $this->finish(DB::transaction(fn () => $this->cancelWithinLock($id), LeaveRequest::TRANSACTION_ATTEMPTS));
+        return $this->finish(DB::transaction(fn () => $this->cancelWithinLock($id, $employeeId), LeaveRequest::TRANSACTION_ATTEMPTS));
     }
 
     // lock order: employee, then the request, then the balances by year ascending
-    private function approveWithinLock(int $id): LeaveRequest|JsonResponse
+    private function approveWithinLock(int $id, int $employeeId): LeaveRequest|JsonResponse
     {
-        $leaveRequest = $this->lockRequest($id);
+        $leaveRequest = $this->lockRequest($id, $employeeId);
 
         if (! $leaveRequest->isPending()) {
             return $this->buildRefusal(TimeCorrectionController::NOT_PENDING_MESSAGE);
@@ -72,9 +76,9 @@ class LeaveRequestDecisionController extends Controller
         return $leaveRequest;
     }
 
-    private function rejectWithinLock(int $id): LeaveRequest|JsonResponse
+    private function rejectWithinLock(int $id, int $employeeId): LeaveRequest|JsonResponse
     {
-        $leaveRequest = $this->lockRequest($id);
+        $leaveRequest = $this->lockRequest($id, $employeeId);
 
         if (! $leaveRequest->isPending()) {
             return $this->buildRefusal(TimeCorrectionController::NOT_PENDING_MESSAGE);
@@ -86,9 +90,9 @@ class LeaveRequestDecisionController extends Controller
         return $leaveRequest;
     }
 
-    private function cancelWithinLock(int $id): LeaveRequest|JsonResponse
+    private function cancelWithinLock(int $id, int $employeeId): LeaveRequest|JsonResponse
     {
-        $leaveRequest = $this->lockRequest($id);
+        $leaveRequest = $this->lockRequest($id, $employeeId);
         $refusalMessage = $this->findNotCancellableMessage($leaveRequest);
 
         if ($refusalMessage !== null) {
@@ -102,9 +106,10 @@ class LeaveRequestDecisionController extends Controller
         return $leaveRequest;
     }
 
-    private function lockRequest(int $id): LeaveRequest
+    // the employee id was read before the transaction, so this lock is its first statement and an approval waiting on the employee still sees the current state
+    private function lockRequest(int $id, int $employeeId): LeaveRequest
     {
-        $employee = Employee::lockForUpdate()->findOrFail(LeaveRequest::findOrFail($id)->employee_id);
+        $employee = Employee::lockForUpdate()->findOrFail($employeeId);
         $leaveRequest = LeaveRequest::with('leaveType')->lockForUpdate()->findOrFail($id);
 
         return $leaveRequest->setRelation('employee', $employee);

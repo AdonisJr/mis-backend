@@ -118,6 +118,6 @@ class PaySchedule extends Model
             return (bool) $this->attributes[self::EMPLOYEE_FLAG_ATTRIBUTE] || (bool) $this->attributes[self::LOCKED_PERIOD_FLAG_ATTRIBUTE];
         }
 
-        return $this->employeeAssignments()->exists() || $this->periods()->where('status', '!=', PayPeriod::STATUS_OPEN)->exists();
+        return $this->employeeAssignments()->exists() || $this->periods()->inPayroll()->exists();
     }
 }

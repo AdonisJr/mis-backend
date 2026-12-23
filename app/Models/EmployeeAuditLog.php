@@ -19,6 +19,8 @@ class EmployeeAuditLog extends Model
 
     public const ACTION_DOCUMENT_DOWNLOAD = 'document_download';
 
+    public const ACTION_PAYROLL_VIEW = 'payroll_view';
+
     public const ACTIONS = [
         self::ACTION_VIEW_SENSITIVE,
         self::ACTION_REVEAL,
@@ -26,6 +28,7 @@ class EmployeeAuditLog extends Model
         self::ACTION_UPDATE,
         self::ACTION_RATE_CHANGE,
         self::ACTION_DOCUMENT_DOWNLOAD,
+        self::ACTION_PAYROLL_VIEW,
     ];
 
     /**
