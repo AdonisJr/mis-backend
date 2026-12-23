@@ -28,17 +28,23 @@ class PayrollRun extends Model
 
     public const STATUS_APPROVED = 'approved';
 
+    public const STATUS_POSTED = 'posted';
+
+    public const STATUS_PAID = 'paid';
+
     public const STATUS_CANCELLED = 'cancelled';
 
-    public const STATUSES = [self::STATUS_DRAFT, self::STATUS_COMPUTED, self::STATUS_APPROVED, self::STATUS_CANCELLED];
+    public const STATUSES = [self::STATUS_DRAFT, self::STATUS_COMPUTED, self::STATUS_APPROVED, self::STATUS_POSTED, self::STATUS_PAID, self::STATUS_CANCELLED];
 
-    public const LIVE_STATUSES = [self::STATUS_DRAFT, self::STATUS_COMPUTED, self::STATUS_APPROVED];
+    public const LIVE_STATUSES = [self::STATUS_DRAFT, self::STATUS_COMPUTED, self::STATUS_APPROVED, self::STATUS_POSTED, self::STATUS_PAID];
+
+    public const POSTED_STATUSES = [self::STATUS_POSTED, self::STATUS_PAID];
 
     public const EDITABLE_STATUSES = [self::STATUS_DRAFT, self::STATUS_COMPUTED];
 
-    // MIS-55 adds posted and paid here, and posted to the unpaid list
-    public const LOCKING_STATUSES = [self::STATUS_APPROVED];
+    public const LOCKING_STATUSES = [self::STATUS_APPROVED, self::STATUS_POSTED, self::STATUS_PAID];
 
+    // posting lowers the loan balance, so only an approved run still reserves its loan items
     public const UNPAID_STATUSES = [self::STATUS_APPROVED];
 
     public const NUMBER_FORMAT = 'PR-%06d';
@@ -48,6 +54,8 @@ class PayrollRun extends Model
     public const TOTAL_ATTRIBUTES = ['gross_pay', 'employee_shares', 'withholding_tax', 'deductions', 'deferred', 'net_pay', 'employer_shares'];
 
     public const BLOCKED_COUNT_ATTRIBUTE = 'blocked_lines_count';
+
+    public const BANK_LINE_COUNT_ATTRIBUTE = 'bank_lines_count';
 
     /**
      * The attributes that are mass assignable.
@@ -88,6 +96,8 @@ class PayrollRun extends Model
             'computed_at' => 'datetime',
             'approved_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'posted_at' => 'datetime',
+            'paid_at' => 'datetime',
         ];
     }
 
@@ -113,6 +123,18 @@ class PayrollRun extends Model
     public function adjustments(): HasMany
     {
         return $this->hasMany(PayrollRunAdjustment::class, 'payroll_run_id');
+    }
+
+    /** @return HasMany<PayrollPayment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(PayrollPayment::class, 'payroll_run_id')->orderBy('id');
+    }
+
+    /** @return BelongsTo<JournalEntry, $this> */
+    public function journalEntry(): BelongsTo
+    {
+        return $this->belongsTo(JournalEntry::class);
     }
 
     /** @return BelongsToMany<User, $this> */
@@ -145,11 +167,20 @@ class PayrollRun extends Model
         return $this->belongsTo(User::class, 'cancelled_by');
     }
 
-    // the relations and the blocked count PayrollRunResource reads, loaded once whatever the caller already loaded
+    // the relations and the line counts PayrollRunResource reads, loaded once whatever the caller already loaded
     public function loadHeader(): self
     {
         return $this->loadMissing(['payPeriod.paySchedule', 'preparer', 'computer', 'approver', 'canceller', 'preparers'])
-            ->loadCount(['lines as '.self::BLOCKED_COUNT_ATTRIBUTE => fn (Builder $query) => $query->where('is_blocked', true)]);
+            ->loadCount(self::listHeaderCounts());
+    }
+
+    /** @return array<string, \Closure(Builder<PayrollRunLine>): void> */
+    public static function listHeaderCounts(): array
+    {
+        return [
+            'lines as '.self::BLOCKED_COUNT_ATTRIBUTE => fn (Builder $query) => $query->where('is_blocked', true),
+            'lines as '.self::BANK_LINE_COUNT_ATTRIBUTE => fn (Builder $query) => $query->where('payment_method', Employee::PAYMENT_METHOD_BANK)->where('net_pay', '>', 0),
+        ];
     }
 
     /** @param Builder<PayrollRun> $query */
@@ -210,6 +241,26 @@ class PayrollRun extends Model
     public function isComputed(): bool
     {
         return $this->status === self::STATUS_COMPUTED;
+    }
+
+    public function isPosted(): bool
+    {
+        return $this->status === self::STATUS_POSTED;
+    }
+
+    public function hasUnpaidLines(): bool
+    {
+        return $this->lines()->unpaidPayable()->exists();
+    }
+
+    // the caller holds the run lock; the pay period is locked here when the caller has not done it already
+    public function markPaid(): void
+    {
+        if ($this->isRegular()) {
+            PayPeriod::lockForUpdate()->findOrFail($this->pay_period_id)->forceFill(['status' => PayPeriod::STATUS_PAID])->save();
+        }
+
+        $this->forceFill(['status' => self::STATUS_PAID, 'paid_at' => now()])->save();
     }
 
     public function isPreparedBy(User $user): bool

@@ -48,6 +48,9 @@ class PayrollRunLineResource extends JsonResource
             'net_change_percent' => $this->checker->calculateChangePercent($this->resource),
             'flags' => $this->listFlags(),
             'blockers' => $this->blockers,
+            'payment_method' => $this->payment_method,
+            'is_paid' => $this->isPaid(),
+            'paid_on' => $this->paid_on?->toDateString(),
         ];
     }
 

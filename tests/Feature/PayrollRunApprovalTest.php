@@ -58,7 +58,7 @@ class PayrollRunApprovalTest extends TestCase
         $response = $this->approveAsAdmin($run)->assertOk();
 
         $this->assertSame(self::RUN_KEYS, array_keys($response->json('payroll_run')));
-        $response->assertJsonPath('payroll_run.status', 'approved')
+        $response->assertJsonPath('payroll_run.status', 'posted')
             ->assertJsonPath('payroll_run.run_number', 'PR-000001')
             ->assertJsonPath('payroll_run.approved_by.id', User::where('email', 'acting@admin.test')->value('id'))
             ->assertJsonPath('payroll_run.can_edit', false)
@@ -129,7 +129,7 @@ class PayrollRunApprovalTest extends TestCase
         $this->actAsAdmin()->getJson(self::PAYROLL_RUNS_URL.'/'.$run->id)->assertOk();
         $this->actAsAdmin()->putJson(self::PAYROLL_RUNS_URL.'/'.$run->id.'/compute')->assertOk();
 
-        $this->approveAsAdmin($run)->assertOk()->assertJsonPath('payroll_run.status', 'approved');
+        $this->approveAsAdmin($run)->assertOk()->assertJsonPath('payroll_run.status', 'posted');
     }
 
     public function test_a_draft_run_cannot_be_approved(): void

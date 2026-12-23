@@ -9,6 +9,8 @@ use App\Models\GovernmentClaim;
 use App\Models\GovernmentClaimLine;
 use App\Models\GovernmentCollection;
 use App\Models\Payment;
+use App\Models\PayrollPayment;
+use App\Models\PayrollRun;
 use App\Models\PostingMapping;
 use App\Models\Student;
 use App\Models\User;
@@ -33,10 +35,13 @@ class PendingEventPoster
 
     private readonly BillingPosting $billingPosting;
 
+    private readonly PayrollRunPosting $payrollRunPosting;
+
     public function __construct(User $poster)
     {
         $this->eventFinder = new UnpostedEventFinder;
         $this->billingPosting = new BillingPosting($poster);
+        $this->payrollRunPosting = new PayrollRunPosting($this->billingPosting);
     }
 
     /** @return array{posted_count: int, failed_count: int, skipped_count: int, failures: Collection<int, array{type: string, date: string, record: Model, reason: string}>} */
@@ -121,6 +126,12 @@ class PendingEventPoster
             return;
         }
 
+        if (in_array($modelClass, [PayrollRun::class, PayrollPayment::class], true)) {
+            $this->lockPayrollRows($modelClass, $eventKey['id']);
+
+            return;
+        }
+
         // read unlocked, then lock student -> payment, the order PaymentController::recordWithinLock takes
         $studentId = $modelClass::whereKey($eventKey['id'])->value('student_id');
         Student::whereKey($studentId)->lockForUpdate()->first();
@@ -128,6 +139,19 @@ class PendingEventPoster
         if ($modelClass === Payment::class) {
             Payment::whereKey($eventKey['id'])->lockForUpdate()->first();
         }
+    }
+
+    /** The run row first, then the payment: the order a payment write takes. */
+    private function lockPayrollRows(string $modelClass, int $recordId): void
+    {
+        if ($modelClass === PayrollRun::class) {
+            PayrollRun::lockForWrite($recordId);
+
+            return;
+        }
+
+        PayrollRun::lockForWrite((int) PayrollPayment::whereKey($recordId)->value('payroll_run_id'));
+        PayrollPayment::whereKey($recordId)->lockForUpdate()->first();
     }
 
     /** Claim row first, then the record: the order every claim write takes. */
@@ -154,6 +178,8 @@ class PendingEventPoster
             UnpostedEventFinder::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => $this->billingPosting->reverseDisallowance($record),
             UnpostedEventFinder::TYPE_DISBURSEMENT_VOUCHER => $this->billingPosting->postVoucher($record),
             UnpostedEventFinder::TYPE_DISBURSEMENT_VOUCHER_VOID => $this->billingPosting->reverseVoucher($record),
+            UnpostedEventFinder::TYPE_PAYROLL_RUN => $this->payrollRunPosting->post($record),
+            UnpostedEventFinder::TYPE_PAYROLL_PAYMENT => $this->billingPosting->postPayrollPayment($record),
         };
     }
 

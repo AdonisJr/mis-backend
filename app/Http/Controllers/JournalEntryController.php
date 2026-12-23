@@ -26,7 +26,7 @@ class JournalEntryController extends Controller
 
     public const POSTED_LOCKED_MESSAGE = 'Posted entries cannot be changed. Reverse it instead.';
 
-    public const BILLING_LOCKED_MESSAGE = 'System entries change only through their source: void the payment, deposit, collection or disbursement voucher, undo the disallowance, re-assess, or post a correcting entry.';
+    public const BILLING_LOCKED_MESSAGE = 'System entries change only through their source: void the payment, deposit, collection or disbursement voucher, undo the disallowance, re-assess, correct payroll with an off-cycle run, or post a correcting entry.';
 
     public const YEAR_END_LOCKED_MESSAGE = 'Year-end closing entries change only through the year-end close: undo it instead.';
 

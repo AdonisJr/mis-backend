@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\PayrollAdjustmentController;
+use App\Http\Controllers\PayrollBankFileController;
 use App\Http\Controllers\PayrollExclusionController;
+use App\Http\Controllers\PayrollPaymentController;
 use App\Http\Controllers\PayrollRegisterController;
 use App\Http\Controllers\PayrollRunController;
 use App\Http\Controllers\PayrollRunDecisionController;
@@ -22,3 +24,6 @@ Route::put('/payroll-run-adjustments/{id}', [PayrollAdjustmentController::class,
 Route::delete('/payroll-run-adjustments/{id}', [PayrollAdjustmentController::class, 'deleteAdjustment'])->whereNumber('id');
 Route::get('/payroll-run-lines/{id}', [PayrollRunLineController::class, 'showLine'])->whereNumber('id');
 Route::get('/payroll-runs/{id}/register', [PayrollRegisterController::class, 'showRegister'])->whereNumber('id');
+Route::post('/payroll-runs/{id}/payments', [PayrollPaymentController::class, 'recordRunPayment'])->whereNumber('id');
+Route::post('/payroll-runs/{id}/line-payments', [PayrollPaymentController::class, 'recordLinePayment'])->whereNumber('id');
+Route::get('/payroll-runs/{id}/bank-file', [PayrollBankFileController::class, 'downloadBankFile'])->whereNumber('id');

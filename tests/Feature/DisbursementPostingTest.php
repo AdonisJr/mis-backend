@@ -220,7 +220,7 @@ class DisbursementPostingTest extends TestCase
     {
         $mappingRows = $this->sendAs($this->adminToken, 'GET', self::POSTING_SETTINGS_URL)->assertOk()->json('posting_mappings');
 
-        $this->assertCount(17, $mappingRows);
+        $this->assertCount(20, $mappingRows);
         $this->assertSame('withholding_tax_payable', $mappingRows[15]['purpose']);
         $this->assertSame(['Withholding taxes payable', 'cash', 'liability', '2100'], [$mappingRows[15]['label'], $mappingRows[15]['group'], $mappingRows[15]['account_type'], $mappingRows[15]['account']['code']]);
     }

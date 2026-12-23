@@ -12,7 +12,6 @@ use App\Models\PayPeriod;
 use App\Models\PayrollRun;
 use App\Support\EmployeeAuditTrail;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +34,7 @@ class PayrollRunController extends Controller
     {
         $runPage = PayrollRun::query()
             ->with(self::LIST_RELATIONS)
-            ->withCount(['lines as '.PayrollRun::BLOCKED_COUNT_ATTRIBUTE => fn (Builder $query) => $query->where('is_blocked', true)])
+            ->withCount(PayrollRun::listHeaderCounts())
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->validated('status')))
             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->validated('type')))
             ->when($request->filled('pay_period_id'), fn ($query) => $query->where('pay_period_id', $request->validated('pay_period_id')))

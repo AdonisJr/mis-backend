@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Account;
 use App\Models\DisbursementVoucher;
+use App\Models\DisbursementVoucherLine;
 use App\Models\Payee;
 use App\Models\PostingMapping;
 use App\Support\JournalPosting;
@@ -67,6 +68,8 @@ class StoreDisbursementVoucherRequest extends FormRequest
             'lines.*.account_id' => StoreSectionRequest::buildIdRules('required', Account::class),
             'lines.*.description' => ['nullable', 'string', 'max:255'],
             'lines.*.amount' => ['bail', 'required', 'numeric', 'decimal:0,2', 'gt:0', 'max:'.StoreJournalEntryRequest::AMOUNT_MAX],
+            'lines.*.remittance_agency' => ['nullable', 'string', Rule::in(DisbursementVoucherLine::REMITTANCE_AGENCIES), 'required_with:lines.*.remittance_month'],
+            'lines.*.remittance_month' => ['nullable', 'date_format:Y-m', 'required_with:lines.*.remittance_agency'],
         ];
     }
 

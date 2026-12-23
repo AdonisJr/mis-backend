@@ -6,9 +6,12 @@ use App\Http\Requests\CancelPayrollRunRequest;
 use App\Http\Requests\ComputePayrollRunRequest;
 use App\Http\Resources\PayrollRunResource;
 use App\Models\PayrollRun;
+use App\Models\User;
+use App\Support\BillingPosting;
 use App\Support\PayrollRunApproval;
 use App\Support\PayrollRunBuilder;
 use App\Support\PayrollRunEditor;
+use App\Support\PayrollRunPosting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +29,7 @@ class PayrollRunDecisionController extends Controller
     {
         $run = PayrollRun::findOrFail($id);
 
-        return $this->respond(DB::transaction(fn () => (new PayrollRunApproval($run, $request->user()))->approve(), PayrollRun::TRANSACTION_ATTEMPTS));
+        return $this->respond(DB::transaction(fn () => $this->approveAndPost($run, $request->user()), PayrollRun::TRANSACTION_ATTEMPTS));
     }
 
     public function cancelRun(CancelPayrollRunRequest $request, int $id): JsonResponse
@@ -34,6 +37,15 @@ class PayrollRunDecisionController extends Controller
         PayrollRun::findOrFail($id);
 
         return $this->respond(DB::transaction(fn () => $this->cancelWithinLock($request, $id), PayrollRun::TRANSACTION_ATTEMPTS));
+    }
+
+    // posting runs in the approval transaction but never fails it: a refusal leaves the run approved, listed as an unposted event
+    private function approveAndPost(PayrollRun $run, User $approver): PayrollRun
+    {
+        $approved = (new PayrollRunApproval($run, $approver))->approve();
+        (new PayrollRunPosting(new BillingPosting($approver)))->post($approved);
+
+        return $approved;
     }
 
     private function computeWithinLock(ComputePayrollRunRequest $request, int $id): PayrollRun

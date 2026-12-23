@@ -61,6 +61,22 @@ class PayrollRunFactory extends Factory
         ]);
     }
 
+    public function posted(): static
+    {
+        return $this->approved()->state(fn (array $attributes) => [
+            'status' => PayrollRun::STATUS_POSTED,
+            'posted_at' => now(),
+        ]);
+    }
+
+    public function paid(): static
+    {
+        return $this->posted()->state(fn (array $attributes) => [
+            'status' => PayrollRun::STATUS_PAID,
+            'paid_at' => now(),
+        ]);
+    }
+
     public function cancelled(): static
     {
         return $this->state(fn (array $attributes) => [

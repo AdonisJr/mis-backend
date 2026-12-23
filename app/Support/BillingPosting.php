@@ -13,6 +13,8 @@ use App\Models\GovernmentCollection;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\Payment;
+use App\Models\PayrollPayment;
+use App\Models\PayrollRun;
 use App\Models\PostingMapping;
 use App\Models\User;
 use Brick\Math\BigDecimal;
@@ -32,6 +34,11 @@ class BillingPosting
     public ?string $lastFailureReason = null;
 
     public function __construct(private readonly User $poster) {}
+
+    public function getPosterId(): int
+    {
+        return $this->poster->id;
+    }
 
     public function postAssessment(Assessment $assessment): bool
     {
@@ -110,6 +117,49 @@ class BillingPosting
         return $this->reverseOriginal($reversal);
     }
 
+    public function postPayrollRun(PayrollRun $run): bool
+    {
+        $this->lastFailureReason = null;
+
+        return $this->postRecord($run);
+    }
+
+    public function postPayrollPayment(PayrollPayment $payment): bool
+    {
+        $this->lastFailureReason = null;
+
+        return $this->postRecord($payment);
+    }
+
+    /**
+     * Nets debit minus credit per account: a negative net flips to the credit side and a zero net is dropped.
+     *
+     * @param  list<array<string, mixed>>  $lineRows
+     * @return list<array<string, mixed>>
+     */
+    public static function mergeRowsByAccount(array $lineRows): array
+    {
+        $netByAccount = [];
+
+        foreach ($lineRows as $lineRow) {
+            $net = BigDecimal::of($lineRow['debit'])->minus($lineRow['credit']);
+            $netByAccount[$lineRow['account_id']] = ($netByAccount[$lineRow['account_id']] ?? BigDecimal::zero())->plus($net);
+        }
+
+        $mergedRows = [];
+
+        foreach ($netByAccount as $accountId => $net) {
+            if ($net->isZero()) {
+                continue;
+            }
+
+            $absolute = (string) $net->abs()->toScale(2);
+            $mergedRows[] = ['account_id' => $accountId, 'debit' => $net->isPositive() ? $absolute : '0.00', 'credit' => $net->isPositive() ? '0.00' : $absolute, 'memo' => null];
+        }
+
+        return $mergedRows;
+    }
+
     /** A disallowance can be undone and made again, so only an unreversed original counts as already posted. */
     public function postDisallowance(GovernmentClaimLine $line): bool
     {
@@ -157,7 +207,7 @@ class BillingPosting
         $this->postAssessment($replacement);
     }
 
-    private function postRecord(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): bool
+    private function postRecord(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher|PayrollRun|PayrollPayment $record): bool
     {
         if (JournalEntry::originalsFor(JournalEntry::buildForSource($record))->exists()) {
             return false;
@@ -166,7 +216,7 @@ class BillingPosting
         return $this->postNewEntry($record);
     }
 
-    private function postNewEntry(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): bool
+    private function postNewEntry(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher|PayrollRun|PayrollPayment $record): bool
     {
         if (AccountingPeriod::isClosedOn(BillingEntryBuilder::resolveEntryDate($record))) {
             return $this->recordFailure(UnpostedEventFinder::REASON_PERIOD_CLOSED);
@@ -189,7 +239,7 @@ class BillingPosting
     }
 
     /** @return list<array<string, mixed>>|null */
-    private function resolveLineRows(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): ?array
+    private function resolveLineRows(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher|PayrollRun|PayrollPayment $record): ?array
     {
         $purposeLines = BillingEntryBuilder::buildLines($record);
         $accountsByPurpose = PostingMapping::applyRecordAccounts(PostingMapping::loadAccountsByPurpose(), $record);
@@ -213,7 +263,14 @@ class BillingPosting
             $lineRows[] = ['account_id' => $account->id, 'debit' => $purposeLine['debit'], 'credit' => $purposeLine['credit'], 'memo' => null];
         }
 
-        return $lineRows;
+        if (! $record instanceof PayrollRun) {
+            return $lineRows;
+        }
+
+        // several payroll keys can resolve to one account (5020 holds allowances and employer shares); an entry that nets to nothing is not posted
+        $mergedRows = self::mergeRowsByAccount($lineRows);
+
+        return $mergedRows === [] ? null : $mergedRows;
     }
 
     /** @param  array{purpose: string, debit: string, credit: string}  $purposeLine */
@@ -225,7 +282,7 @@ class BillingPosting
     }
 
     /** @param  list<array<string, mixed>>  $lineRows */
-    private function saveAndPost(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record, array $lineRows): JournalEntry
+    private function saveAndPost(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher|PayrollRun|PayrollPayment $record, array $lineRows): JournalEntry
     {
         // built inside the closure so a retried transaction never re-saves a rolled-back model
         $entry = BillingEntryBuilder::buildEntry($record);

@@ -10,7 +10,10 @@ use App\Models\DisbursementVoucher;
 use App\Models\GovernmentClaimLine;
 use App\Models\GovernmentCollection;
 use App\Models\Payment;
+use App\Models\PayrollPayment;
+use App\Models\PayrollRun;
 use App\Support\AccountBalanceCalculator;
+use App\Support\PayrollEntryBuilder;
 use App\Support\UnpostedEventFinder;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\Request;
@@ -44,11 +47,13 @@ class UnpostedEventResource extends JsonResource
         ];
     }
 
-    private function resolveAmount(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): string
+    private function resolveAmount(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher|PayrollRun|PayrollPayment $record): string
     {
         return match ($record::class) {
             DisbursementVoucher::class => AccountBalanceCalculator::formatAmount($record->calculateGrossAmount()),
             Payment::class => $record->amount,
+            PayrollRun::class => AccountBalanceCalculator::formatAmount(PayrollEntryBuilder::calculateDebitTotal($record)),
+            PayrollPayment::class => $record->amount,
             CashierCloseout::class => (string) BigDecimal::of($record->over_short)->abs()->toScale(self::MONEY_SCALE),
             BankDeposit::class => $record->amount,
             GovernmentCollection::class => $record->amount,

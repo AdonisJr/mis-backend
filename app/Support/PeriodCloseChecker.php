@@ -29,7 +29,7 @@ class PeriodCloseChecker
 
     public const COUNT_MESSAGE_FORMATS = [
         self::CODE_DRAFT_ENTRIES => 'Draft journal entries dated in this month: %d.',
-        self::CODE_UNPOSTED_EVENTS => 'Unposted billing events dated in this month: %d.',
+        self::CODE_UNPOSTED_EVENTS => 'Unposted billing and payroll events dated in this month: %d.',
         self::CODE_UNPOSTED_VOUCHERS => 'Released disbursement vouchers dated in this month that are not posted: %d.',
         self::CODE_UNDEPOSITED_CLOSEOUTS => 'Verified cashier closeouts in this month that are not fully deposited: %d.',
     ];

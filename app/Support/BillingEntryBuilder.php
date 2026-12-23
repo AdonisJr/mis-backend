@@ -14,6 +14,8 @@ use App\Models\GovernmentCollection;
 use App\Models\JournalEntry;
 use App\Models\Payment;
 use App\Models\PaymentPlan;
+use App\Models\PayrollPayment;
+use App\Models\PayrollRun;
 use App\Models\PostingMapping;
 use App\Models\Student;
 use Brick\Math\BigDecimal;
@@ -47,6 +49,8 @@ class BillingEntryBuilder
         GovernmentCollection::class => 'collection_date',
         GovernmentClaimLine::class => 'disallowed_at',
         DisbursementVoucher::class => 'release_date',
+        PayrollRun::class => 'pay_date',
+        PayrollPayment::class => 'payment_date',
         Assessment::class => 'created_at',
     ];
 
@@ -57,7 +61,7 @@ class BillingEntryBuilder
     ];
 
     /** An unsaved entry with its header fields; the lines come from buildLines(). */
-    public static function buildEntry(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): JournalEntry
+    public static function buildEntry(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher|PayrollRun|PayrollPayment $record): JournalEntry
     {
         $entry = JournalEntry::buildForSource($record);
         $entry->forceFill(self::buildHeader($record));
@@ -65,13 +69,13 @@ class BillingEntryBuilder
         return $entry;
     }
 
-    public static function resolveEntryDate(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): string
+    public static function resolveEntryDate(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher|PayrollRun|PayrollPayment $record): string
     {
         return $record->{self::ENTRY_DATE_COLUMN_BY_MODEL[$record::class]}->toDateString();
     }
 
     /** @return list<array{purpose: string, debit: string, credit: string}> */
-    public static function buildLines(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): array
+    public static function buildLines(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher|PayrollRun|PayrollPayment $record): array
     {
         $purposeLines = match ($record::class) {
             Payment::class => self::buildPaymentLines($record),
@@ -80,6 +84,8 @@ class BillingEntryBuilder
             GovernmentCollection::class => self::buildCollectionLines($record),
             GovernmentClaimLine::class => self::buildDisallowanceLines($record),
             DisbursementVoucher::class => self::buildVoucherLines($record),
+            PayrollRun::class => PayrollEntryBuilder::buildRunLines($record),
+            PayrollPayment::class => PayrollEntryBuilder::buildPaymentLines($record),
             default => self::buildAssessmentLines($record),
         };
 
@@ -87,7 +93,7 @@ class BillingEntryBuilder
     }
 
     /** @return array{entry_date: string, description: string, reference: string|null} */
-    private static function buildHeader(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): array
+    private static function buildHeader(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher|PayrollRun|PayrollPayment $record): array
     {
         return match ($record::class) {
             Payment::class => ['entry_date' => self::resolveEntryDate($record), 'description' => self::buildPaymentDescription($record), 'reference' => $record->ar_number],
@@ -96,6 +102,7 @@ class BillingEntryBuilder
             GovernmentCollection::class => ['entry_date' => self::resolveEntryDate($record), 'description' => self::buildCollectionDescription($record), 'reference' => $record->reference_no],
             GovernmentClaimLine::class => ['entry_date' => self::resolveEntryDate($record), 'description' => self::buildDisallowanceDescription($record), 'reference' => $record->claim->claim_number],
             DisbursementVoucher::class => ['entry_date' => self::resolveEntryDate($record), 'description' => sprintf(self::VOUCHER_DESCRIPTION_FORMAT, $record->voucher_number, $record->payee->name), 'reference' => $record->voucher_number],
+            PayrollRun::class, PayrollPayment::class => PayrollEntryBuilder::buildHeader($record),
             default => ['entry_date' => self::resolveEntryDate($record), 'description' => self::buildAssessmentDescription($record), 'reference' => null],
         };
     }

@@ -47,9 +47,19 @@ class PostingMapping extends Model
 
     public const PURPOSE_RETAINED_EARNINGS = 'retained_earnings';
 
+    public const PURPOSE_SALARIES_PAYABLE = 'salaries_payable';
+
+    public const PURPOSE_CONTRIBUTIONS_PAYABLE = 'contributions_payable';
+
+    public const PURPOSE_EMPLOYER_CONTRIBUTIONS_EXPENSE = 'employer_contributions_expense';
+
     public const VOUCHER_SOURCE_KEY = 'voucher_source';
 
     public const VOUCHER_LINE_KEY_FORMAT = 'voucher_line_%d';
+
+    public const PAYROLL_ACCOUNT_KEY_FORMAT = 'payroll_account_%d';
+
+    public const PAYROLL_PAYMENT_SOURCE_KEY = 'payroll_payment_source';
 
     public const GROUP_RECEIVABLES = 'receivables';
 
@@ -58,6 +68,8 @@ class PostingMapping extends Model
     public const GROUP_DISCOUNTS_ADJUSTMENTS = 'discounts_adjustments';
 
     public const GROUP_CASH = 'cash';
+
+    public const GROUP_PAYROLL = 'payroll';
 
     public const TRANSACTION_ATTEMPTS = 3;
 
@@ -79,6 +91,9 @@ class PostingMapping extends Model
         self::PURPOSE_GOVERNMENT_DISALLOWANCE => ['label' => 'Government subsidy disallowance', 'group' => self::GROUP_RECEIVABLES, 'account_type' => Account::TYPE_EXPENSE],
         self::PURPOSE_WITHHOLDING_TAX_PAYABLE => ['label' => 'Withholding taxes payable', 'group' => self::GROUP_CASH, 'account_type' => Account::TYPE_LIABILITY],
         self::PURPOSE_RETAINED_EARNINGS => ['label' => 'Retained earnings (year-end close)', 'group' => self::GROUP_DISCOUNTS_ADJUSTMENTS, 'account_type' => Account::TYPE_EQUITY],
+        self::PURPOSE_SALARIES_PAYABLE => ['label' => 'Salaries payable', 'group' => self::GROUP_PAYROLL, 'account_type' => Account::TYPE_LIABILITY],
+        self::PURPOSE_CONTRIBUTIONS_PAYABLE => ['label' => 'SSS, PhilHealth and Pag-IBIG payable', 'group' => self::GROUP_PAYROLL, 'account_type' => Account::TYPE_LIABILITY],
+        self::PURPOSE_EMPLOYER_CONTRIBUTIONS_EXPENSE => ['label' => 'Employer contributions expense', 'group' => self::GROUP_PAYROLL, 'account_type' => Account::TYPE_EXPENSE],
     ];
 
     public const PURPOSES = [
@@ -99,6 +114,9 @@ class PostingMapping extends Model
         self::PURPOSE_GOVERNMENT_DISALLOWANCE,
         self::PURPOSE_WITHHOLDING_TAX_PAYABLE,
         self::PURPOSE_RETAINED_EARNINGS,
+        self::PURPOSE_SALARIES_PAYABLE,
+        self::PURPOSE_CONTRIBUTIONS_PAYABLE,
+        self::PURPOSE_EMPLOYER_CONTRIBUTIONS_EXPENSE,
     ];
 
     public const REVENUE_PURPOSE_BY_CATEGORY = [
@@ -147,7 +165,8 @@ class PostingMapping extends Model
 
     /**
      * A bank deposit or a government collection posts to its own bank account instead of the mapped one;
-     * a disbursement voucher adds its source account and one account key per line.
+     * a disbursement voucher adds its source account and one account key per line;
+     * a payroll run adds one account key per item account, and a payroll payment its bank account.
      *
      * @param  Collection<string, Account|null>  $accountsByPurpose
      * @return Collection<string, Account|null>
@@ -156,6 +175,14 @@ class PostingMapping extends Model
     {
         if ($record instanceof DisbursementVoucher) {
             return self::buildVoucherAccounts($accountsByPurpose, $record);
+        }
+
+        if ($record instanceof PayrollRun) {
+            return self::buildPayrollRunAccounts($accountsByPurpose, $record);
+        }
+
+        if ($record instanceof PayrollPayment) {
+            return collect($accountsByPurpose->all())->put(self::PAYROLL_PAYMENT_SOURCE_KEY, $record->bankAccount);
         }
 
         if (! $record instanceof BankDeposit && ! $record instanceof GovernmentCollection) {
@@ -180,6 +207,24 @@ class PostingMapping extends Model
         }
 
         return $voucherAccounts;
+    }
+
+    /**
+     * @param  Collection<string, Account|null>  $accountsByPurpose
+     * @return Collection<string, Account|null>
+     */
+    private static function buildPayrollRunAccounts(Collection $accountsByPurpose, PayrollRun $run): Collection
+    {
+        // collect(): an Eloquent collection would merge by model key and drop the purpose keys
+        $payrollAccounts = collect($accountsByPurpose->all());
+        $accountIds = $run->lines->flatMap(fn (PayrollRunLine $line) => $line->items->pluck('account_id'))->unique()->values();
+        $accountsById = Account::whereIn('id', $accountIds)->get()->keyBy('id');
+
+        foreach ($accountIds as $accountId) {
+            $payrollAccounts->put(sprintf(self::PAYROLL_ACCOUNT_KEY_FORMAT, $accountId), $accountsById->get($accountId));
+        }
+
+        return $payrollAccounts;
     }
 
     /** @return list<array<string, mixed>> */
