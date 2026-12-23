@@ -10,6 +10,7 @@ use App\Models\PayrollDeferral;
 use App\Models\PayrollRun;
 use App\Models\PayrollRunItem;
 use App\Models\PayrollRunLine;
+use App\Models\TaxAnnualization;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +32,8 @@ class PayrollRunApproval
     public const EARLIER_PERIOD_MESSAGE = 'Approve or cancel the payroll run of the earlier period first.';
 
     public const LATER_PERIOD_MESSAGE = 'A later pay period is already approved. Use an off-cycle run.';
+
+    public const ANNUALIZED_MESSAGE = 'Employee %s is already annualized for %d. Exclude the employee or use a pay date in the next year.';
 
     public const NOT_COMPUTED_MESSAGE = 'Only a computed payroll run can be approved.';
 
@@ -109,6 +112,24 @@ class PayrollRunApproval
         if ($this->run->isRegular()) {
             $this->rejectOutOfOrder();
         }
+
+        $this->rejectAnnualized();
+    }
+
+    // a stored annualization would go stale if more pay of its year were approved for the employee (MIS-57 D7)
+    private function rejectAnnualized(): void
+    {
+        if ($this->run->isAnnualizing()) {
+            return;
+        }
+
+        $year = $this->run->pay_date->year;
+        $annualizedIds = TaxAnnualization::whereIn('employee_id', $this->lines->pluck('employee_id'))->where('year', $year)->pluck('employee_id');
+        $annualizedLine = $this->lines->first(fn (PayrollRunLine $line) => $annualizedIds->contains($line->employee_id));
+
+        if ($annualizedLine !== null) {
+            throw ValidationException::withMessages(['run' => sprintf(self::ANNUALIZED_MESSAGE, $annualizedLine->employee_no, $year)]);
+        }
     }
 
     private function rejectOutOfOrder(): void
@@ -144,19 +165,23 @@ class PayrollRunApproval
 
     private function settleLedgers(): void
     {
+        $settlement = new PayrollYearEndSettlement($this->run);
+
         foreach ($this->lines as $line) {
             $this->settleDeferrals($line);
 
-            if ($this->run->isRegular()) {
+            if ($this->run->isSettlingLedgers()) {
                 $this->settleCarriedDays($line);
             }
+
+            $settlement->settle($line, $this->drafts->get($line->employee_id));
         }
     }
 
     // the earlier deferrals this line collected, in the order its items list them, then the new ones it defers
     private function settleDeferrals(PayrollRunLine $line): void
     {
-        if ($this->run->isRegular()) {
+        if ($this->run->isSettlingLedgers()) {
             $collectedItems = $line->items->where('source', PayrollRunItem::SOURCE_DEFERRED)->values();
             $openDeferrals = PayrollDeferral::where('employee_id', $line->employee_id)->whereNull('collected_line_id')->orderBy('id')->get();
 

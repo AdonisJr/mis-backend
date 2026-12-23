@@ -21,7 +21,7 @@ trait InteractsWithLeave
     private const LEAVE_CALENDAR_URL = self::HR_URL.'/leave-calendar';
 
     private const LEAVE_TYPE_KEYS = [
-        'id', 'code', 'name', 'is_paid', 'is_half_day_allowed', 'requires_confirmation', 'eligible_sex', 'eligible_employment_types',
+        'id', 'code', 'name', 'is_paid', 'is_cash_convertible', 'is_half_day_allowed', 'requires_confirmation', 'eligible_sex', 'eligible_employment_types',
         'min_service_months', 'accrual_method', 'accrual_days', 'accrual_cap_days', 'accrual_starts_on', 'accrued_through',
         'is_carry_over_allowed', 'carry_over_max_days', 'carry_over_expiry_months', 'max_days_per_request', 'is_active', 'is_statutory',
         'is_used', 'created_at', 'updated_at',

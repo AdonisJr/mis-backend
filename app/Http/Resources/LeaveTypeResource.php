@@ -23,6 +23,7 @@ class LeaveTypeResource extends JsonResource
             'code' => $this->code,
             'name' => $this->name,
             'is_paid' => $this->is_paid,
+            'is_cash_convertible' => $this->is_cash_convertible,
             'is_half_day_allowed' => $this->is_half_day_allowed,
             'requires_confirmation' => $this->requires_confirmation,
             'eligible_sex' => $this->eligible_sex,

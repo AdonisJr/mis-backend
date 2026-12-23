@@ -37,6 +37,7 @@ class PayrollRunController extends Controller
             ->withCount(PayrollRun::listHeaderCounts())
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->validated('status')))
             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->validated('type')))
+            ->when($request->filled('purpose'), fn ($query) => $query->where('purpose', $request->validated('purpose')))
             ->when($request->filled('pay_period_id'), fn ($query) => $query->where('pay_period_id', $request->validated('pay_period_id')))
             ->when($request->filled('date_from'), fn ($query) => $query->whereDate('pay_date', '>=', $request->validated('date_from')))
             ->when($request->filled('date_to'), fn ($query) => $query->whereDate('pay_date', '<=', $request->validated('date_to')))

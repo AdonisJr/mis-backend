@@ -122,6 +122,13 @@ class Employee extends Model
         return $this->belongsTo(User::class);
     }
 
+    // the department relation must be loaded
+    /** @return array{id: int, employee_no: string, last_name: string, first_name: string, department: string|null} */
+    public function describeBrief(): array
+    {
+        return ['id' => $this->id, 'employee_no' => $this->employee_no, 'last_name' => $this->last_name, 'first_name' => $this->first_name, 'department' => $this->department?->name];
+    }
+
     public function findPayslipEmail(): ?string
     {
         return $this->personal_email ?? $this->user?->email;
@@ -256,6 +263,16 @@ class Employee extends Model
     {
         return $this->rateChanges()
             ->where('effective_date', '<=', today()->toDateString())
+            ->orderByDesc('effective_date')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    // inclusive on the effective date; whereDate because data migrations store Y-m-d and Eloquent stores Y-m-d 00:00:00
+    public function findRateChangeOn(CarbonInterface $date): ?EmployeeRateChange
+    {
+        return $this->rateChanges()
+            ->whereDate('effective_date', '<=', $date->toDateString())
             ->orderByDesc('effective_date')
             ->orderByDesc('id')
             ->first();

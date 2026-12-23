@@ -469,6 +469,9 @@ Route::prefix('mis')->group(function () {
     // the payroll run routes; the approve route adds the admin-only role inside the file
     Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(base_path('routes/hr-payroll.php'));
 
+    // the year-end payroll routes (13th month, annualization, final pay, certificate of employment, exemption ceilings)
+    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(base_path('routes/hr-year-end.php'));
+
     Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN])->group(function () {
         Route::put('/disbursement-vouchers/{id}/approve', [DisbursementVoucherController::class, 'approveVoucher'])->whereNumber('id');
         Route::post('/accounting-periods/reopen', [AccountingPeriodController::class, 'reopenPeriod']);

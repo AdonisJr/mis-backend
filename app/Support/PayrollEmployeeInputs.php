@@ -7,11 +7,13 @@ use App\Models\EmployeeDailyRecord;
 use App\Models\EmployeeRateChange;
 use App\Models\EmployeeWorkSchedule;
 use App\Models\Holiday;
+use App\Models\LeaveBalance;
 use App\Models\PayrollCarriedDay;
 use App\Models\PayrollDeferral;
 use App\Models\PayrollRunAdjustment;
 use App\Models\PayrollRunLine;
 use App\Models\PaySchedule;
+use App\Models\PreviousEmployerIncome;
 use App\Models\WorkScheduleDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -39,7 +41,9 @@ class PayrollEmployeeInputs
      * @param  Collection<int, PayrollRunLine>  $monthLines  the employee's approved lines of the run's month, with items
      * @param  Collection<int, PayrollRunAdjustment>  $adjustments
      * @param  list<array<string, mixed>>  $recurringItems  PayrollInputFinder::findRecurringItems()
-     * @param  list<array<string, mixed>>  $loanAmortizations  PayrollInputFinder::findLoanAmortizations()
+     * @param  list<array<string, mixed>>  $loanAmortizations  PayrollInputFinder::findLoanAmortizations(), or a final pay run's loan clearances
+     * @param  Collection<int, PayrollRunLine>  $yearLines  the employee's locked lines paid in the run's year, with items; empty for a run with no purpose
+     * @param  Collection<int, LeaveBalance>  $convertibleBalances  the final pay run's cash-convertible balances that still have days
      */
     public function __construct(
         public readonly Employee $employee,
@@ -58,7 +62,19 @@ class PayrollEmployeeInputs
         public readonly Collection $adjustments,
         public readonly array $recurringItems,
         public readonly array $loanAmortizations,
+        public readonly Collection $yearLines,
+        public readonly ?PreviousEmployerIncome $previousIncome,
+        public readonly Collection $convertibleBalances,
     ) {}
+
+    // the rate in force on the separation date, the one a leave conversion pays at
+    public function findSeparationRate(): ?PayrollRate
+    {
+        $separationDate = $this->employee->separation_date?->toDateString();
+        $rateChange = $separationDate === null ? null : $this->rateChanges->last(fn (EmployeeRateChange $change) => $change->effective_date->toDateString() <= $separationDate);
+
+        return $rateChange === null ? null : new PayrollRate($rateChange->pay_basis, (string) $rateChange->rate);
+    }
 
     public function hasNoCard(): bool
     {

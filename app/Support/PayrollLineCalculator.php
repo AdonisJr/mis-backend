@@ -30,6 +30,10 @@ class PayrollLineCalculator
             $this->addRecurringEarnings($inputs, $draft);
         }
 
+        if ($this->context->run->purpose !== null) {
+            (new PayrollYearEndEarnings($inputs, $this->context))->apply($draft);
+        }
+
         $this->addAdjustmentEarnings($inputs, $draft);
         $collector->addClaims($draft);
 

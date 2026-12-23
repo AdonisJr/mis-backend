@@ -16,7 +16,7 @@ trait InteractsWithAccounts
 
     private const SEEDED_ACCOUNT_COUNT = 38;
 
-    private const PAY_ITEM_ACCOUNT_CODES = ['1120', '2120', '5010', '5020'];
+    private const PAY_ITEM_ACCOUNT_CODES = ['1120', '2100', '2120', '5010', '5020'];
 
     private const NEW_ACCOUNT_CODE = '1999';
 

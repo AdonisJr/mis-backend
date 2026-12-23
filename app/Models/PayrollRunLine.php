@@ -101,6 +101,16 @@ class PayrollRunLine extends Model
         $query->where('net_pay', '>', 0)->whereNull('payroll_payment_id');
     }
 
+    // the lines of locked runs paid in the calendar year, the same rule as the payslip year-to-date
+    /** @param Builder<PayrollRunLine> $query */
+    public function scopeLockedInPayYear(Builder $query, int $year): void
+    {
+        $query->whereHas('run', fn (Builder $runQuery) => $runQuery
+            ->whereIn('payroll_runs.status', PayrollRun::LOCKING_STATUSES)
+            ->whereDate('payroll_runs.pay_date', '>=', sprintf('%04d-01-01', $year))
+            ->whereDate('payroll_runs.pay_date', '<=', sprintf('%04d-12-31', $year)));
+    }
+
     public function isPaid(): bool
     {
         return $this->payroll_payment_id !== null;

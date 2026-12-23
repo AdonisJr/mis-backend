@@ -75,6 +75,19 @@ class LeaveTypeCrudTest extends TestCase
         $this->assertSame(['105.00', 'female'], [$leaveTypes->firstWhere('code', 'ML')['max_days_per_request'], $leaveTypes->firstWhere('code', 'ML')['eligible_sex']]);
     }
 
+    public function test_the_cash_convertible_flag_is_stored_and_kept_when_omitted(): void
+    {
+        $withFlag = $this->actAsHr()->postJson(self::LEAVE_TYPES_URL, $this->buildTypePayload(['is_cash_convertible' => true]))->assertCreated();
+        $typeId = $withFlag->json('leave_type.id');
+
+        $withFlag->assertJsonPath('leave_type.is_cash_convertible', true);
+        $this->actAsHr()->putJson(self::LEAVE_TYPES_URL.'/'.$typeId, $this->buildTypePayload(['name' => 'Renamed Leave']))->assertOk()->assertJsonPath('leave_type.is_cash_convertible', true);
+        $this->assertTrue(LeaveType::findOrFail($typeId)->is_cash_convertible);
+        $this->actAsHr()->putJson(self::LEAVE_TYPES_URL.'/'.$typeId, $this->buildTypePayload(['is_cash_convertible' => false]))->assertOk()->assertJsonPath('leave_type.is_cash_convertible', false);
+        $this->actAsHr()->putJson(self::LEAVE_TYPES_URL.'/'.$typeId, $this->buildTypePayload(['is_cash_convertible' => 'maybe']))->assertUnprocessable()->assertJsonValidationErrors(['is_cash_convertible']);
+        $this->assertFalse($this->actAsHr()->postJson(self::LEAVE_TYPES_URL, $this->buildTypePayload(['code' => 'CTO2', 'name' => 'Another Leave']))->assertCreated()->json('leave_type.is_cash_convertible'));
+    }
+
     public function test_list_filters_by_status_and_search(): void
     {
         $this->createLeaveType(['code' => 'FLT901', 'name' => 'Birthday Leave']);

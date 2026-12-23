@@ -39,6 +39,12 @@ class PayrollLineDraft
     /** @var array<string, mixed> */
     private array $attributes;
 
+    /** @var array<string, string>|null the annual tax figures of an annualizing line; outside the fingerprint, the items carry the tax */
+    private ?array $annualization = null;
+
+    /** @var list<array{leave_type_id: int, year: int, days: string}> */
+    private array $leaveConversions = [];
+
     public function __construct(PayrollEmployeeInputs $inputs, PayrollRunContext $context)
     {
         $employee = $inputs->employee;
@@ -76,6 +82,30 @@ class PayrollLineDraft
     public function getAttribute(string $name): mixed
     {
         return $this->attributes[$name];
+    }
+
+    /** @param array<string, string> $figures */
+    public function setAnnualization(array $figures): void
+    {
+        $this->annualization = $figures;
+    }
+
+    /** @return array<string, string>|null */
+    public function findAnnualization(): ?array
+    {
+        return $this->annualization;
+    }
+
+    /** @param array{leave_type_id: int, year: int, days: string} $conversion */
+    public function addLeaveConversion(array $conversion): void
+    {
+        $this->leaveConversions[] = $conversion;
+    }
+
+    /** @return list<array{leave_type_id: int, year: int, days: string}> */
+    public function listLeaveConversions(): array
+    {
+        return $this->leaveConversions;
     }
 
     public function addToCount(string $name, int $amount): void

@@ -3,11 +3,14 @@
 namespace App\Support;
 
 use App\Models\Employee;
+use App\Models\EmployeeLoan;
 use App\Models\EmployeePaySchedule;
 use App\Models\EmployeeRateChange;
 use App\Models\EmployeeTimeLog;
 use App\Models\EmployeeWorkSchedule;
 use App\Models\Holiday;
+use App\Models\LeaveBalance;
+use App\Models\LeaveBalanceEntry;
 use App\Models\PayItemType;
 use App\Models\PayPeriod;
 use App\Models\PayrollCarriedDay;
@@ -16,6 +19,8 @@ use App\Models\PayrollRun;
 use App\Models\PayrollRunLine;
 use App\Models\PayrollRunMember;
 use App\Models\PaySchedule;
+use App\Models\PreviousEmployerIncome;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -58,8 +63,9 @@ class PayrollInputLoader
     {
         $employees = Employee::with('department')->whereIn('id', $employeeIds)->orderBy('id')->get();
         $isRegular = $this->context->run->isRegular();
+        $isSettling = $this->context->run->isSettlingLedgers();
         $records = $this->loadRecords($employees);
-        $carried = $isRegular ? $this->loadCarriedDays($employeeIds) : collect();
+        $carried = $isSettling ? $this->loadCarriedDays($employeeIds) : collect();
         $carriedRecords = $this->loadCarriedRecords($employees, $carried);
         $rateChanges = EmployeeRateChange::whereIn('employee_id', $employeeIds)->orderBy('effective_date')->orderBy('id')->get()->groupBy('employee_id');
         $assignments = EmployeeWorkSchedule::with('workSchedule.days')->whereIn('employee_id', $employeeIds)->orderBy('effective_from')->orderBy('id')->get()->groupBy('employee_id');
@@ -67,10 +73,12 @@ class PayrollInputLoader
         $holidayTypes = $this->loadHolidayTypes($carried);
         $timeLogIds = $this->listEmployeesWithTimeLogs($employeeIds, [$this->context->period?->start_date, $this->context->asOf]);
         $carriedLogIds = $this->listEmployeesWithTimeLogs($employeeIds, [$this->findFirstCarriedDate($carried), $this->context->run->data_through]);
-        $deferrals = $isRegular ? $this->loadDeferrals($employeeIds) : collect();
+        $deferrals = $isSettling ? $this->loadDeferrals($employeeIds) : collect();
         $covered = $isRegular ? $this->loadCoveredDates($employeeIds) : [];
         $monthLines = $this->loadMonthLines($employeeIds);
         $adjustments = $this->context->run->adjustments()->with('payItemType')->whereIn('employee_id', $employeeIds)->orderBy('id')->get()->groupBy('employee_id');
+        $yearEnd = $this->loadYearEndInputs($employeeIds);
+        $loanClearances = $this->loadLoanClearances($employeeIds);
 
         return $employees->mapWithKeys(fn (Employee $employee) => [$employee->id => new PayrollEmployeeInputs(
             employee: $employee,
@@ -88,7 +96,10 @@ class PayrollInputLoader
             monthLines: $monthLines->get($employee->id, collect()),
             adjustments: $adjustments->get($employee->id, collect()),
             recurringItems: $isRegular ? $this->findRecurringItems($employee) : [],
-            loanAmortizations: $isRegular ? $this->findLoanAmortizations($employee) : [],
+            loanAmortizations: $isRegular ? $this->findLoanAmortizations($employee) : $loanClearances->get($employee->id, []),
+            yearLines: $yearEnd['yearLines']->get($employee->id, collect()),
+            previousIncome: $yearEnd['previousIncomes']->get($employee->id),
+            convertibleBalances: $yearEnd['convertibleBalances']->get($employee->id, collect()),
         )]);
     }
 
@@ -176,14 +187,27 @@ class PayrollInputLoader
      */
     private function loadHolidayTypes(Collection $carried): array
     {
-        if (! $this->context->run->isRegular()) {
+        $run = $this->context->run;
+        $firstCarriedDate = $this->findFirstCarriedDate($carried);
+
+        if ($run->isFinalPay()) {
+            return $firstCarriedDate === null || $run->data_through === null ? [] : $this->readHolidayTypes($firstCarriedDate, $run->data_through);
+        }
+
+        if (! $run->isRegular()) {
             return [];
         }
 
-        $rangeStart = $this->findFirstCarriedDate($carried)?->min($this->context->period->start_date) ?? $this->context->period->start_date;
+        $period = $this->context->period;
 
-        return Holiday::whereDate('date', '>=', $rangeStart->toDateString())
-            ->whereDate('date', '<=', $this->context->period->end_date->toDateString())
+        return $this->readHolidayTypes($firstCarriedDate?->min($period->start_date) ?? $period->start_date, $period->end_date);
+    }
+
+    /** @return array<string, string> Y-m-d => pay holiday type */
+    private function readHolidayTypes(CarbonInterface $dateFrom, CarbonInterface $dateTo): array
+    {
+        return Holiday::whereDate('date', '>=', $dateFrom->toDateString())
+            ->whereDate('date', '<=', $dateTo->toDateString())
             ->whereIn('type', Holiday::PAY_HOLIDAY_TYPES)
             ->get()
             ->mapWithKeys(fn (Holiday $holiday) => [$holiday->date->toDateString() => $holiday->type])
@@ -272,6 +296,60 @@ class PayrollInputLoader
             ->orderBy('id')
             ->get()
             ->groupBy('employee_id');
+    }
+
+    /**
+     * @param  list<int>  $employeeIds
+     * @return array{yearLines: Collection<int, Collection<int, PayrollRunLine>>, previousIncomes: Collection<int, PreviousEmployerIncome>, convertibleBalances: Collection<int, Collection<int, LeaveBalance>>}
+     */
+    private function loadYearEndInputs(array $employeeIds): array
+    {
+        $run = $this->context->run;
+        $year = $run->purpose === null ? null : $run->findPurposeYear();
+
+        return [
+            'yearLines' => $year === null ? collect() : PayrollRunLine::with(['items', 'run'])->whereIn('employee_id', $employeeIds)->lockedInPayYear($year)->orderBy('id')->get()->groupBy('employee_id'),
+            'previousIncomes' => $run->isAnnualizing() ? PreviousEmployerIncome::whereIn('employee_id', $employeeIds)->where('year', $year)->get()->keyBy('employee_id') : collect(),
+            'convertibleBalances' => $run->isFinalPay() ? $this->loadConvertibleBalances($employeeIds, $year) : collect(),
+        ];
+    }
+
+    /**
+     * @param  list<int>  $employeeIds
+     * @return Collection<int, Collection<int, LeaveBalance>> the balances of the year that can still be converted, by employee
+     */
+    private function loadConvertibleBalances(array $employeeIds, int $year): Collection
+    {
+        return LeaveBalance::with('leaveType')
+            ->whereIn('employee_id', $employeeIds)
+            ->where('year', $year)
+            ->whereHas('leaveType', fn ($typeQuery) => $typeQuery->where('is_cash_convertible', true))
+            ->whereDoesntHave('entries', fn ($entryQuery) => $entryQuery->where('entry_key', LeaveBalanceEntry::KEY_CASH_CONVERSION))
+            ->orderBy('leave_type_id')
+            ->get()
+            ->filter(fn (LeaveBalance $balance) => $balance->findAvailable()->isPositive())
+            ->groupBy('employee_id');
+    }
+
+    /**
+     * @param  list<int>  $employeeIds
+     * @return Collection<int, list<array<string, mixed>>> a final pay run clears each active loan by what no approved run holds, by employee
+     */
+    private function loadLoanClearances(array $employeeIds): Collection
+    {
+        if (! $this->context->run->isFinalPay()) {
+            return collect();
+        }
+
+        $loans = EmployeeLoan::with('payItemType')->whereIn('employee_id', $employeeIds)->where('status', EmployeeLoan::STATUS_ACTIVE)->where('balance', '>', 0)->orderBy('id')->get();
+
+        return $loans->groupBy('employee_id')->map(fn (Collection $employeeLoans) => $this->attachTypes($employeeLoans->map(fn (EmployeeLoan $loan) => [
+            'employee_loan_id' => $loan->id,
+            'pay_item_type_id' => $loan->pay_item_type_id,
+            'code' => $loan->payItemType->code,
+            'amount' => AssessmentCalculator::formatMoney($loan->calculateAvailableBalance()),
+            'balance' => $loan->balance,
+        ])->filter(fn (array $clearance) => BigDecimal::of($clearance['amount'])->isPositive())->values()->all()));
     }
 
     /** @return list<array<string, mixed>> */
