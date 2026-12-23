@@ -135,7 +135,7 @@ class AccountingPeriodCloseTest extends TestCase
 
         $this->closeMonth($this->adminToken, ['year' => 2030, 'month' => 1])
             ->assertUnprocessable()
-            ->assertJsonPath('blockers.0', ['code' => 'unposted_events', 'count' => 1, 'message' => 'Unposted billing events dated in this month: 1.']);
+            ->assertJsonPath('blockers.0', ['code' => 'unposted_events', 'count' => 1, 'message' => 'Unposted billing and payroll events dated in this month: 1.']);
     }
 
     public function test_a_released_unposted_voucher_in_the_month_blocks(): void

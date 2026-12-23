@@ -11,6 +11,8 @@ use App\Models\DisbursementVoucher;
 use App\Models\GovernmentClaimLine;
 use App\Models\GovernmentCollection;
 use App\Models\Payment;
+use App\Models\PayrollPayment;
+use App\Models\PayrollRun;
 use App\Models\PostingMapping;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
@@ -50,6 +52,10 @@ class UnpostedEventFinder
 
     public const TYPE_DISBURSEMENT_VOUCHER_VOID = 'disbursement_voucher_void';
 
+    public const TYPE_PAYROLL_RUN = 'payroll_run';
+
+    public const TYPE_PAYROLL_PAYMENT = 'payroll_payment';
+
     public const TYPE_ORDER = [
         self::TYPE_ASSESSMENT,
         self::TYPE_PAYMENT,
@@ -64,6 +70,8 @@ class UnpostedEventFinder
         self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO,
         self::TYPE_DISBURSEMENT_VOUCHER,
         self::TYPE_DISBURSEMENT_VOUCHER_VOID,
+        self::TYPE_PAYROLL_RUN,
+        self::TYPE_PAYROLL_PAYMENT,
     ];
 
     public const REASON_MAPPING_MISSING = 'mapping_missing';
@@ -80,6 +88,8 @@ class UnpostedEventFinder
 
     public const REASON_PERIOD_CLOSED = 'period_closed';
 
+    public const REASON_LOAN_REFUSED = 'loan_refused';
+
     public const REASON_MESSAGES = [
         self::REASON_MAPPING_MISSING => 'A posting purpose it needs has no account mapped.',
         self::REASON_ACCOUNT_INACTIVE => 'An account it posts to is inactive.',
@@ -88,6 +98,7 @@ class UnpostedEventFinder
         self::REASON_POSTING_REFUSED => 'The journal refused the entry: an account is inactive or the entry does not balance.',
         self::REASON_UNEXPECTED_ERROR => 'An unexpected error stopped this event; the others were still processed.',
         self::REASON_PERIOD_CLOSED => 'Its accounting period is closed: reopen the month or post a manual adjustment.',
+        self::REASON_LOAN_REFUSED => 'A loan it reduces is no longer active or its balance is below the deduction.',
     ];
 
     public const PER_PAGE = 15;
@@ -119,6 +130,8 @@ class UnpostedEventFinder
         self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => 'disallow_undone_at',
         self::TYPE_DISBURSEMENT_VOUCHER => 'release_date',
         self::TYPE_DISBURSEMENT_VOUCHER_VOID => 'voided_at',
+        self::TYPE_PAYROLL_RUN => 'pay_date',
+        self::TYPE_PAYROLL_PAYMENT => 'payment_date',
     ];
 
     public const MODEL_BY_TYPE = [
@@ -135,6 +148,8 @@ class UnpostedEventFinder
         self::TYPE_GOVERNMENT_DISALLOWANCE_UNDO => GovernmentClaimLine::class,
         self::TYPE_DISBURSEMENT_VOUCHER => DisbursementVoucher::class,
         self::TYPE_DISBURSEMENT_VOUCHER_VOID => DisbursementVoucher::class,
+        self::TYPE_PAYROLL_RUN => PayrollRun::class,
+        self::TYPE_PAYROLL_PAYMENT => PayrollPayment::class,
     ];
 
     public const RELATIONS_BY_MODEL = [
@@ -145,6 +160,8 @@ class UnpostedEventFinder
         GovernmentCollection::class => ['bankAccount', 'claim'],
         GovernmentClaimLine::class => ['student', 'claim'],
         DisbursementVoucher::class => ['payee', 'sourceAccount', 'lines.account'],
+        PayrollRun::class => ['lines.items'],
+        PayrollPayment::class => ['run', 'bankAccount'],
     ];
 
     /** @var Collection<string, Account|null> */
@@ -252,6 +269,10 @@ class UnpostedEventFinder
                 ->whereNotExists($this->buildOriginalQuery('disbursement_vouchers', 'disbursement_voucher')),
             self::TYPE_DISBURSEMENT_VOUCHER_VOID => DisbursementVoucher::query()->where('disbursement_vouchers.status', DisbursementVoucher::STATUS_VOIDED)
                 ->whereExists($this->buildOriginalQuery('disbursement_vouchers', 'disbursement_voucher')->whereNull('journal_entries.reversed_by_id')),
+            self::TYPE_PAYROLL_RUN => PayrollRun::query()->where('payroll_runs.status', PayrollRun::STATUS_APPROVED)
+                ->whereNotExists($this->buildOriginalQuery('payroll_runs', 'payroll_run')),
+            self::TYPE_PAYROLL_PAYMENT => PayrollPayment::query()
+                ->whereNotExists($this->buildOriginalQuery('payroll_payments', 'payroll_payment')),
         };
     }
 
@@ -278,9 +299,13 @@ class UnpostedEventFinder
      */
     private function buildEvent(array $eventKey, Model $record): array
     {
-        $reason = $this->isInClosedMonth($eventKey['date']) ? self::REASON_PERIOD_CLOSED : $this->resolveReason($eventKey['type'], $record);
+        return ['type' => $eventKey['type'], 'date' => $eventKey['date'], 'record' => $record, 'reason' => $this->resolvePendingReason($eventKey, $record)];
+    }
 
-        return ['type' => $eventKey['type'], 'date' => $eventKey['date'], 'record' => $record, 'reason' => $reason];
+    /** @param  array{type: string, id: int, date: string}  $eventKey */
+    public function resolvePendingReason(array $eventKey, Model $record): string
+    {
+        return $this->isInClosedMonth($eventKey['date']) ? self::REASON_PERIOD_CLOSED : $this->resolveReason($eventKey['type'], $record);
     }
 
     private function resolveReason(string $type, Model $record): string

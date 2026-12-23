@@ -199,7 +199,7 @@ class YearEndCloseTest extends TestCase
         $this->assertSame(YearEndClose::STATUS_PREPARED, YearEndClose::firstOrFail()->status);
         $this->assertSame(0, JournalEntry::where('source', JournalEntry::SOURCE_YEAR_END_CLOSE)->count());
         $this->assertSame($numbersUsed, (int) DB::table('receipt_counters')->where('series', 'journal_voucher')->value('last_number'));
-        $this->assertSame(16, PostingMapping::count());
+        $this->assertSame(19, PostingMapping::count());
     }
 
     public function test_a_year_with_nothing_to_close_cannot_be_prepared(): void

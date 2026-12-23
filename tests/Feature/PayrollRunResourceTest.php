@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\PayPeriod;
 use App\Models\PayrollRun;
+use App\Models\PayrollRunLine;
 use App\Models\PaySchedule;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -115,6 +116,28 @@ class PayrollRunResourceTest extends TestCase
         $closed = $this->actAsAdmin()->getJson($url)->json('payroll_run');
         $this->assertSame([false, false, false], [$closed['can_recompute'], $closed['can_edit'], $closed['can_cancel']]);
         $this->assertFalse($closed['can_approve']);
+    }
+
+    public function test_payment_and_bank_file_flags_follow_status_and_bank_lines(): void
+    {
+        // today is 2030-09-20: a pay date of 2030-09-13 is due, the factory's 2091-01-15 is not
+        $dueFields = ['pay_date' => '2030-09-13', 'month_start' => '2030-09-01'];
+        $cases = [
+            'posted with a bank line' => [PayrollRun::factory()->posted()->create($dueFields), 'bank', [true, true]],
+            'posted with a cash line only' => [PayrollRun::factory()->posted()->create($dueFields), 'cash', [true, false]],
+            'posted but not yet due' => [PayrollRun::factory()->posted()->create(), 'bank', [false, true]],
+            'paid with a bank line' => [PayrollRun::factory()->paid()->create($dueFields), 'bank', [false, true]],
+            'approved with a bank line' => [PayrollRun::factory()->approved()->create($dueFields), 'bank', [false, false]],
+        ];
+
+        foreach ($cases as $caseName => [$run, $paymentMethod, $expected]) {
+            PayrollRunLine::factory()->create(['payroll_run_id' => $run->id, 'payment_method' => $paymentMethod, 'net_pay' => '100.00']);
+            PayrollRunLine::factory()->create(['payroll_run_id' => $run->id, 'payment_method' => 'bank', 'net_pay' => '0.00']);
+
+            $payload = $this->actAsHr()->getJson(self::PAYROLL_RUNS_URL.'/'.$run->id)->assertOk()->json('payroll_run');
+
+            $this->assertSame($expected, [$payload['can_record_payment'], $payload['can_download_bank_file']], $caseName);
+        }
     }
 
     public function test_the_list_runs_the_same_queries_whatever_the_number_of_rows(): void

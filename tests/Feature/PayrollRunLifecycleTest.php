@@ -175,6 +175,19 @@ class PayrollRunLifecycleTest extends TestCase
         $this->actAsHr()->getJson(self::PAYROLL_RUNS_URL.'?date_from=2030-09-13&date_to=2030-09-01')->assertUnprocessable()->assertJsonValidationErrors('date_to');
     }
 
+    public function test_the_status_filter_accepts_posted_and_paid(): void
+    {
+        $posted = PayrollRun::factory()->posted()->create(['pay_date' => '2030-09-13', 'month_start' => '2030-09-01']);
+        $paid = PayrollRun::factory()->paid()->create(['pay_date' => '2030-08-15', 'month_start' => '2030-08-01']);
+        $idsByStatus = ['posted' => $posted->id, 'paid' => $paid->id];
+
+        foreach ($idsByStatus as $status => $runId) {
+            $found = $this->actAsHr()->getJson(self::PAYROLL_RUNS_URL.'?status='.$status)->assertOk()->json('payroll_runs');
+
+            $this->assertSame([$runId], array_column($found, 'id'), $status);
+        }
+    }
+
     public function test_compute_moves_a_draft_to_computed_and_stores_the_totals(): void
     {
         $period = $this->createPeriod();

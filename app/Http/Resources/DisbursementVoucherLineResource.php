@@ -21,6 +21,8 @@ class DisbursementVoucherLineResource extends JsonResource
             'account' => $this->account->only(['id', 'code', 'name', 'is_active']),
             'description' => $this->description,
             'amount' => $this->amount,
+            'remittance_agency' => $this->remittance_agency,
+            'remittance_month' => $this->remittance_month,
         ];
     }
 }

@@ -3,16 +3,22 @@
 namespace App\Http\Resources;
 
 use App\Models\Employee;
+use App\Models\PayrollRun;
 use App\Models\PayrollRunAdjustment;
 use App\Models\PayrollRunMember;
 use App\Support\PayrollRunBuilder;
 use App\Support\PayrollVarianceChecker;
+use App\Support\UnpostedEventFinder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /** The run header plus its review table; the lines, exclusions and adjustments are read here. */
 class PayrollRunDetailResource extends PayrollRunResource
 {
+    private const POSTING_STATE_POSTED = 'posted';
+
+    private const POSTING_STATE_PENDING = 'pending';
+
     /**
      * Transform the resource into an array.
      *
@@ -30,7 +36,26 @@ class PayrollRunDetailResource extends PayrollRunResource
             'exclusions' => $this->describeExclusions(),
             'employees' => $this->describeSelectableEmployees(),
             'adjustments' => PayrollAdjustmentResource::collection($this->listAdjustments()),
+            'posting' => $this->describePosting(),
+            'payments' => PayrollPaymentResource::collection($this->payments()->with(['bankAccount', 'recorder'])->get()),
         ];
+    }
+
+    /** @return array{state: string, reason: string|null, reason_message: string|null}|null */
+    private function describePosting(): ?array
+    {
+        if (in_array($this->status, PayrollRun::POSTED_STATUSES, true)) {
+            return ['state' => self::POSTING_STATE_POSTED, 'reason' => null, 'reason_message' => null];
+        }
+
+        if ($this->status !== PayrollRun::STATUS_APPROVED) {
+            return null;
+        }
+
+        $eventKey = ['type' => UnpostedEventFinder::TYPE_PAYROLL_RUN, 'id' => $this->id, 'date' => $this->pay_date->toDateString()];
+        $reason = (new UnpostedEventFinder)->resolvePendingReason($eventKey, $this->resource->loadMissing('lines.items'));
+
+        return ['state' => self::POSTING_STATE_PENDING, 'reason' => $reason, 'reason_message' => UnpostedEventFinder::REASON_MESSAGES[$reason]];
     }
 
     /** @return list<array<string, mixed>> */

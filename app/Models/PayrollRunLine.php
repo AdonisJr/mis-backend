@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\PayrollRunLineFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -65,6 +66,7 @@ class PayrollRunLine extends Model
             'warnings' => 'array',
             'blockers' => 'array',
             'is_blocked' => 'boolean',
+            'paid_on' => 'date:Y-m-d',
         ];
     }
 
@@ -78,6 +80,23 @@ class PayrollRunLine extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PayrollRunItem::class, 'payroll_run_line_id')->orderBy('id');
+    }
+
+    /** @return BelongsTo<PayrollPayment, $this> */
+    public function payment(): BelongsTo
+    {
+        return $this->belongsTo(PayrollPayment::class, 'payroll_payment_id');
+    }
+
+    /** @param Builder<PayrollRunLine> $query */
+    public function scopeUnpaidPayable(Builder $query): void
+    {
+        $query->where('net_pay', '>', 0)->whereNull('payroll_payment_id');
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->payroll_payment_id !== null;
     }
 
     /** @return BelongsTo<Employee, $this> */

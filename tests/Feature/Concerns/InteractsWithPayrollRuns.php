@@ -39,7 +39,8 @@ trait InteractsWithPayrollRuns
 
     private const RUN_KEYS = [
         'id', 'run_number', 'type', 'status', 'pay_period', 'pay_date', 'as_of', 'totals', 'blocked_line_count', 'prepared_by', 'computed_by', 'computed_at',
-        'approved_by', 'approved_at', 'cancelled_by', 'cancelled_at', 'cancel_reason', 'is_preparer', 'can_recompute', 'can_edit', 'can_approve', 'can_cancel', 'created_at', 'updated_at',
+        'approved_by', 'approved_at', 'cancelled_by', 'cancelled_at', 'cancel_reason', 'posted_at', 'paid_at', 'journal_entry_id', 'is_preparer', 'can_recompute', 'can_edit', 'can_approve', 'can_cancel',
+        'can_record_payment', 'can_download_bank_file', 'created_at', 'updated_at',
     ];
 
     private const PAYROLL_EMPLOYEE_KEYS = ['id', 'employee_no', 'last_name', 'first_name', 'department'];
@@ -48,11 +49,11 @@ trait InteractsWithPayrollRuns
 
     private const RUN_TOTAL_KEYS = ['employee_count', 'gross_pay', 'employee_shares', 'withholding_tax', 'deductions', 'deferred', 'net_pay', 'employer_shares'];
 
-    private const RUN_DETAIL_KEYS = [...self::RUN_KEYS, 'lines', 'missing_employees', 'exclusions', 'employees', 'adjustments'];
+    private const RUN_DETAIL_KEYS = [...self::RUN_KEYS, 'lines', 'missing_employees', 'exclusions', 'employees', 'adjustments', 'posting', 'payments'];
 
     private const RUN_LINE_KEYS = [
         'id', 'employee', 'pay_basis', 'gross_pay', 'taxable_pay', 'employee_shares', 'withholding_tax', 'deductions', 'deferred', 'net_pay', 'employer_shares',
-        'previous_net_pay', 'net_change_percent', 'flags', 'blockers',
+        'previous_net_pay', 'net_change_percent', 'flags', 'blockers', 'payment_method', 'is_paid', 'paid_on',
     ];
 
     private const RUN_LINE_DETAIL_KEYS = [

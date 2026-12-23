@@ -8,6 +8,7 @@ use App\Http\Requests\ShowAsOfReportRequest;
 use App\Http\Requests\ShowCheckRegisterRequest;
 use App\Http\Requests\ShowGovernmentReceivablesRequest;
 use App\Http\Requests\ShowIncomeStatementRequest;
+use App\Http\Requests\ShowRemittanceDueRequest;
 use App\Http\Requests\ShowTrialBalanceRequest;
 use App\Models\Assessment;
 use App\Support\ArAgingBuilder;
@@ -15,6 +16,7 @@ use App\Support\BalanceSheetBuilder;
 use App\Support\CheckRegisterBuilder;
 use App\Support\GovernmentReceivablesBuilder;
 use App\Support\IncomeStatementBuilder;
+use App\Support\RemittanceDueBuilder;
 use App\Support\TrialBalanceBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -49,6 +51,13 @@ class FinancialReportController extends Controller
         $paymentMethod = $request->filled('payment_method') ? $request->validated('payment_method') : null;
 
         return response()->json(['check_register' => $registerBuilder->build($sourceAccountId, $paymentMethod)]);
+    }
+
+    public function showRemittanceDue(ShowRemittanceDueRequest $request): JsonResponse
+    {
+        $dueBuilder = new RemittanceDueBuilder($request->integer('year'), $request->integer('month'));
+
+        return response()->json(['remittance_due' => $dueBuilder->build()]);
     }
 
     public function showBalanceSheet(ShowAsOfReportRequest $request): JsonResponse

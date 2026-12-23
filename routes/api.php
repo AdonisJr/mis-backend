@@ -347,6 +347,10 @@ Route::prefix('mis')->group(function () {
         Route::get('/dashboard/accounting', [DashboardController::class, 'showAccounting']);
     });
 
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::REMITTANCE_ROLES)])->group(function () {
+        Route::get('/reports/remittance-due', [FinancialReportController::class, 'showRemittanceDue']);
+    });
+
     Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(function () {
         Route::get('/departments', [DepartmentController::class, 'listDepartments']);
         Route::post('/departments', [DepartmentController::class, 'createDepartment']);

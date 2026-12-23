@@ -53,6 +53,10 @@ class JournalEntry extends Model
 
     public const SOURCE_DISBURSEMENT_VOUCHER = 'disbursement_voucher';
 
+    public const SOURCE_PAYROLL_RUN = 'payroll_run';
+
+    public const SOURCE_PAYROLL_PAYMENT = 'payroll_payment';
+
     public const SOURCE_YEAR_END_CLOSE = 'year_end_close';
 
     public const SOURCE_LINK_GOVERNMENT_CLAIM = 'government_claim';
@@ -65,6 +69,8 @@ class JournalEntry extends Model
         self::SOURCE_GOVERNMENT_COLLECTION,
         self::SOURCE_GOVERNMENT_DISALLOWANCE,
         self::SOURCE_DISBURSEMENT_VOUCHER,
+        self::SOURCE_PAYROLL_RUN,
+        self::SOURCE_PAYROLL_PAYMENT,
     ];
 
     public const SOURCES = [self::SOURCE_MANUAL, ...self::BILLING_SOURCES, self::SOURCE_YEAR_END_CLOSE];
@@ -77,6 +83,8 @@ class JournalEntry extends Model
         GovernmentCollection::class => self::SOURCE_GOVERNMENT_COLLECTION,
         GovernmentClaimLine::class => self::SOURCE_GOVERNMENT_DISALLOWANCE,
         DisbursementVoucher::class => self::SOURCE_DISBURSEMENT_VOUCHER,
+        PayrollRun::class => self::SOURCE_PAYROLL_RUN,
+        PayrollPayment::class => self::SOURCE_PAYROLL_PAYMENT,
     ];
 
     public const NUMBER_FORMAT = 'JV-%06d';
@@ -205,16 +213,17 @@ class JournalEntry extends Model
             return null;
         }
 
-        // the fe has a claim detail page only, so both government sources link to their claim
+        // the fe has a claim detail page only, so both government sources link to their claim; a payroll payment links to its run
         return match ($this->source_type) {
             self::SOURCE_GOVERNMENT_COLLECTION => ['type' => self::SOURCE_LINK_GOVERNMENT_CLAIM, 'id' => (int) GovernmentCollection::whereKey($this->source_id)->value('government_claim_id')],
             self::SOURCE_GOVERNMENT_DISALLOWANCE => ['type' => self::SOURCE_LINK_GOVERNMENT_CLAIM, 'id' => (int) GovernmentClaimLine::whereKey($this->source_id)->value('government_claim_id')],
+            self::SOURCE_PAYROLL_PAYMENT => ['type' => self::SOURCE_PAYROLL_RUN, 'id' => (int) PayrollPayment::whereKey($this->source_id)->value('payroll_run_id')],
             default => ['type' => $this->source_type, 'id' => $this->source_id],
         };
     }
 
     /** An unsaved entry carrying the billing record's three source fields. */
-    public static function buildForSource(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher $record): self
+    public static function buildForSource(Assessment|Payment|CashierCloseout|BankDeposit|GovernmentCollection|GovernmentClaimLine|DisbursementVoucher|PayrollRun|PayrollPayment $record): self
     {
         $sourceType = self::SOURCE_BY_MODEL[$record::class];
         $entry = new self;

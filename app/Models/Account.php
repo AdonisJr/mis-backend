@@ -57,7 +57,7 @@ class Account extends Model
 
     public const USED_FLAG_ATTRIBUTE = 'journal_lines_exists';
 
-    public const USED_FLAG_ATTRIBUTES = ['journal_lines_exists', 'disbursement_voucher_lines_exists', 'disbursement_voucher_sources_exists', 'pay_item_types_exists', 'payroll_run_items_exists'];
+    public const USED_FLAG_ATTRIBUTES = ['journal_lines_exists', 'disbursement_voucher_lines_exists', 'disbursement_voucher_sources_exists', 'pay_item_types_exists', 'payroll_run_items_exists', 'payroll_payments_exists'];
 
     public const DEBIT_NORMAL_TYPES = [self::TYPE_ASSET, self::TYPE_EXPENSE];
 
@@ -119,6 +119,12 @@ class Account extends Model
         return $this->hasMany(PayrollRunItem::class);
     }
 
+    /** @return HasMany<PayrollPayment, $this> */
+    public function payrollPayments(): HasMany
+    {
+        return $this->hasMany(PayrollPayment::class, 'bank_account_id');
+    }
+
     /** @return HasMany<PayItemType, $this> */
     public function payItemTypes(): HasMany
     {
@@ -154,7 +160,8 @@ class Account extends Model
             || $this->hasRowsIn('disbursement_voucher_lines', $this->disbursementVoucherLines())
             || $this->hasRowsIn('disbursement_vouchers', $this->disbursementVoucherSources())
             || $this->hasRowsIn('pay_item_types', $this->payItemTypes())
-            || $this->hasRowsIn('payroll_run_items', $this->payrollRunItems());
+            || $this->hasRowsIn('payroll_run_items', $this->payrollRunItems())
+            || $this->hasRowsIn('payroll_payments', $this->payrollPayments());
     }
 
     /** @param HasMany<*, $this> $relation */

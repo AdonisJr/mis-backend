@@ -44,11 +44,15 @@ class PayrollRunApproval
     /** @var Collection<int, PayrollLineDraft> */
     private Collection $drafts;
 
+    /** @var Collection<int, string|null> the locked employees' payment methods by employee id */
+    private Collection $paymentMethods;
+
     public function __construct(PayrollRun $run, private readonly User $approver)
     {
         $this->run = $run;
         $this->lines = collect();
         $this->drafts = collect();
+        $this->paymentMethods = collect();
     }
 
     public function approve(): PayrollRun
@@ -83,7 +87,7 @@ class PayrollRunApproval
         }
 
         $employeeIds = $this->run->lines()->lockForUpdate()->pluck('employee_id')->map(fn ($employeeId) => (int) $employeeId)->sort()->values()->all();
-        Employee::whereIn('id', $employeeIds)->orderBy('id')->lockForUpdate()->get(['id']);
+        $this->paymentMethods = Employee::whereIn('id', $employeeIds)->orderBy('id')->lockForUpdate()->get(['id', 'payment_method'])->pluck('payment_method', 'id');
         EmployeeLoan::whereIn('employee_id', $employeeIds)->orderBy('id')->lockForUpdate()->get(['id']);
         $this->lines = $this->run->lines()->with('items')->orderBy('id')->get();
     }
@@ -178,9 +182,25 @@ class PayrollRunApproval
         }
     }
 
+    // the method each line is paid by is frozen from the locked employees; no bank number is stored
+    private function freezePaymentMethods(): void
+    {
+        $lineIdsByMethod = $this->lines->groupBy(fn (PayrollRunLine $line) => $this->paymentMethods->get($line->employee_id))->map(fn (Collection $methodLines) => $methodLines->pluck('id'));
+
+        foreach ($lineIdsByMethod as $paymentMethod => $lineIds) {
+            if ($paymentMethod === '') {
+                continue;
+            }
+
+            PayrollRunLine::whereIn('id', $lineIds)->update(['payment_method' => $paymentMethod]);
+        }
+    }
+
     // the number comes last, so the counter row is the last lock taken
     private function finalise(): void
     {
+        $this->freezePaymentMethods();
+
         if ($this->run->isRegular()) {
             $this->run->payPeriod->forceFill(['status' => PayPeriod::STATUS_IN_PAYROLL])->save();
         }

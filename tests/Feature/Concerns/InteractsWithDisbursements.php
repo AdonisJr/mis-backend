@@ -31,7 +31,7 @@ trait InteractsWithDisbursements
         'cancelled_by', 'cancelled_at', 'voided_by', 'voided_at', 'void_reason', 'can_edit', 'can_approve', 'can_release', 'can_cancel', 'can_void',
     ];
 
-    private const VOUCHER_LINE_KEYS = ['id', 'account', 'description', 'amount'];
+    private const VOUCHER_LINE_KEYS = ['id', 'account', 'description', 'amount', 'remittance_agency', 'remittance_month'];
 
     private const REGISTER_ROW_KEYS = [
         'id', 'release_date', 'voucher_number', 'payee', 'payment_method', 'check_number', 'check_date', 'bank_reference', 'particulars', 'source_account', 'gross_amount',

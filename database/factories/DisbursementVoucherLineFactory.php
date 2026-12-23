@@ -29,4 +29,9 @@ class DisbursementVoucherLineFactory extends Factory
             'amount' => self::DEFAULT_AMOUNT,
         ];
     }
+
+    public function remittance(string $agency, string $month): static
+    {
+        return $this->state(fn (array $attributes) => ['remittance_agency' => $agency, 'remittance_month' => $month]);
+    }
 }
