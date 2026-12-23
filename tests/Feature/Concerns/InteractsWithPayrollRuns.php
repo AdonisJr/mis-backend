@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Concerns;
 
+use App\Jobs\GeneratePayslipPdfs;
 use App\Models\ContributionTiming;
 use App\Models\Employee;
 use App\Models\EmployeeRateChange;
@@ -18,6 +19,7 @@ use App\Support\PayrollRunApproval;
 use App\Support\PayrollRunBuilder;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 
 trait InteractsWithPayrollRuns
 {
@@ -40,7 +42,7 @@ trait InteractsWithPayrollRuns
     private const RUN_KEYS = [
         'id', 'run_number', 'type', 'status', 'pay_period', 'pay_date', 'as_of', 'totals', 'blocked_line_count', 'prepared_by', 'computed_by', 'computed_at',
         'approved_by', 'approved_at', 'cancelled_by', 'cancelled_at', 'cancel_reason', 'posted_at', 'paid_at', 'journal_entry_id', 'is_preparer', 'can_recompute', 'can_edit', 'can_approve', 'can_cancel',
-        'can_record_payment', 'can_download_bank_file', 'created_at', 'updated_at',
+        'can_record_payment', 'can_download_bank_file', 'generated_payslip_count', 'can_generate_payslips', 'can_download_payslips', 'can_email_payslips', 'created_at', 'updated_at',
     ];
 
     private const PAYROLL_EMPLOYEE_KEYS = ['id', 'employee_no', 'last_name', 'first_name', 'department'];
@@ -71,6 +73,12 @@ trait InteractsWithPayrollRuns
     private const REGISTER_KEYS = ['payroll_run', 'columns', 'rows', 'department_totals', 'totals'];
 
     private const MONEY_KEYS = ['gross_pay', 'employee_shares', 'withholding_tax', 'deductions', 'deferred', 'net_pay', 'employer_shares'];
+
+    // Laravel's setUpTraits calls this: approving through the API on the sync queue never renders PDFs here
+    protected function setUpInteractsWithPayrollRuns(): void
+    {
+        Queue::fake([GeneratePayslipPdfs::class]);
+    }
 
     private ?User $preparerUser = null;
 

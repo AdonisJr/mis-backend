@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class PayrollRun extends Model
 {
@@ -56,6 +57,8 @@ class PayrollRun extends Model
     public const BLOCKED_COUNT_ATTRIBUTE = 'blocked_lines_count';
 
     public const BANK_LINE_COUNT_ATTRIBUTE = 'bank_lines_count';
+
+    public const GENERATED_PAYSLIP_COUNT_ATTRIBUTE = 'generated_payslips_count';
 
     /**
      * The attributes that are mass assignable.
@@ -111,6 +114,12 @@ class PayrollRun extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(PayrollRunLine::class, 'payroll_run_id');
+    }
+
+    /** @return HasManyThrough<PayrollPayslip, PayrollRunLine, $this> */
+    public function payslips(): HasManyThrough
+    {
+        return $this->hasManyThrough(PayrollPayslip::class, PayrollRunLine::class, 'payroll_run_id', 'payroll_run_line_id');
     }
 
     /** @return HasMany<PayrollRunMember, $this> */
@@ -180,6 +189,7 @@ class PayrollRun extends Model
         return [
             'lines as '.self::BLOCKED_COUNT_ATTRIBUTE => fn (Builder $query) => $query->where('is_blocked', true),
             'lines as '.self::BANK_LINE_COUNT_ATTRIBUTE => fn (Builder $query) => $query->where('payment_method', Employee::PAYMENT_METHOD_BANK)->where('net_pay', '>', 0),
+            'lines as '.self::GENERATED_PAYSLIP_COUNT_ATTRIBUTE => fn (Builder $query) => $query->whereHas('payslip', fn (Builder $payslipQuery) => $payslipQuery->whereNotNull('generated_at')),
         ];
     }
 
@@ -246,6 +256,27 @@ class PayrollRun extends Model
     public function isPosted(): bool
     {
         return $this->status === self::STATUS_POSTED;
+    }
+
+    // the header count must be loaded (loadHeader or listHeaderCounts)
+    public function hasPayslipFiles(): bool
+    {
+        return in_array($this->status, self::LOCKING_STATUSES, true) && $this->countGeneratedPayslips() > 0;
+    }
+
+    public function canGeneratePayslips(): bool
+    {
+        return in_array($this->status, self::LOCKING_STATUSES, true) && $this->countGeneratedPayslips() < $this->employee_count;
+    }
+
+    public function canEmailPayslips(): bool
+    {
+        return in_array($this->status, self::POSTED_STATUSES, true) && $this->countGeneratedPayslips() > 0;
+    }
+
+    public function countGeneratedPayslips(): int
+    {
+        return (int) $this->getAttribute(self::GENERATED_PAYSLIP_COUNT_ATTRIBUTE);
     }
 
     public function hasUnpaidLines(): bool

@@ -62,6 +62,10 @@ class PayrollRunResource extends JsonResource
             'can_cancel' => $isEditable,
             'can_record_payment' => $this->isPosted() && $this->pay_date->lte(today()),
             'can_download_bank_file' => in_array($this->status, PayrollRun::POSTED_STATUSES, true) && (int) $this->getAttribute(PayrollRun::BANK_LINE_COUNT_ATTRIBUTE) > 0,
+            'generated_payslip_count' => $this->countGeneratedPayslips(),
+            'can_generate_payslips' => $this->canGeneratePayslips(),
+            'can_download_payslips' => $this->hasPayslipFiles(),
+            'can_email_payslips' => $this->canEmailPayslips(),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

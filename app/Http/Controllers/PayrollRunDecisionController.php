@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CancelPayrollRunRequest;
 use App\Http\Requests\ComputePayrollRunRequest;
 use App\Http\Resources\PayrollRunResource;
+use App\Jobs\GeneratePayslipPdfs;
 use App\Models\PayrollRun;
 use App\Models\User;
 use App\Support\BillingPosting;
@@ -29,7 +30,11 @@ class PayrollRunDecisionController extends Controller
     {
         $run = PayrollRun::findOrFail($id);
 
-        return $this->respond(DB::transaction(fn () => $this->approveAndPost($run, $request->user()), PayrollRun::TRANSACTION_ATTEMPTS));
+        $approved = DB::transaction(fn () => $this->approveAndPost($run, $request->user()), PayrollRun::TRANSACTION_ATTEMPTS);
+        // after the commit, so the job always finds the approved run; a refused approval threw before this line
+        GeneratePayslipPdfs::dispatch($approved->id);
+
+        return $this->respond($approved);
     }
 
     public function cancelRun(CancelPayrollRunRequest $request, int $id): JsonResponse

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PayrollRunLine extends Model
 {
@@ -80,6 +81,12 @@ class PayrollRunLine extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PayrollRunItem::class, 'payroll_run_line_id')->orderBy('id');
+    }
+
+    /** @return HasOne<PayrollPayslip, $this> */
+    public function payslip(): HasOne
+    {
+        return $this->hasOne(PayrollPayslip::class, 'payroll_run_line_id');
     }
 
     /** @return BelongsTo<PayrollPayment, $this> */
