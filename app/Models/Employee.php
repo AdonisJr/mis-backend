@@ -122,6 +122,16 @@ class Employee extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function findPayslipEmail(): ?string
+    {
+        return $this->personal_email ?? $this->user?->email;
+    }
+
+    public function formatBirthMonthDay(): ?string
+    {
+        return $this->birth_date?->format('md');
+    }
+
     /** @return BelongsTo<Department, $this> */
     public function department(): BelongsTo
     {

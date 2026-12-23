@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Employee;
 use App\Models\EmployeeDocument;
 use App\Models\EmploymentContract;
+use App\Models\PayrollPayslip;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -60,7 +61,7 @@ class HrFileStore
         Storage::disk(config('hr.disk'))->delete($path);
     }
 
-    public function buildDownloadResponse(EmployeeDocument|EmploymentContract $fileRecord): Response|JsonResponse
+    public function buildDownloadResponse(EmployeeDocument|EmploymentContract|PayrollPayslip $fileRecord): Response|JsonResponse
     {
         $fileDisk = Storage::disk(config('hr.disk'));
 

@@ -1,6 +1,9 @@
 <?php
 
 return [
+    // printed on every payslip; falls back to the app name
+    'school_name' => env('PAYROLL_SCHOOL_NAME') ?: env('APP_NAME', 'Laravel'),
+
     // working days per year used to turn a monthly rate into a daily one (MIS-54 D7)
     'factor' => (int) env('PAYROLL_FACTOR', 261),
 
