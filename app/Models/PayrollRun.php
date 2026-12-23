@@ -23,6 +23,16 @@ class PayrollRun extends Model
 
     public const TYPES = [self::TYPE_REGULAR, self::TYPE_OFF_CYCLE];
 
+    public const PURPOSE_THIRTEENTH_MONTH = 'thirteenth_month';
+
+    public const PURPOSE_ANNUALIZATION = 'annualization';
+
+    public const PURPOSE_FINAL_PAY = 'final_pay';
+
+    public const PURPOSES = [self::PURPOSE_THIRTEENTH_MONTH, self::PURPOSE_ANNUALIZATION, self::PURPOSE_FINAL_PAY];
+
+    public const ANNUALIZING_PURPOSES = [self::PURPOSE_ANNUALIZATION, self::PURPOSE_FINAL_PAY];
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_COMPUTED = 'computed';
@@ -65,7 +75,7 @@ class PayrollRun extends Model
      *
      * @var list<string>
      */
-    protected $fillable = ['type', 'pay_period_id', 'pay_date', 'month_start'];
+    protected $fillable = ['type', 'purpose', 'thirteenth_month_percent', 'pay_period_id', 'pay_date', 'month_start'];
 
     /**
      * The model's default values for attributes.
@@ -88,6 +98,7 @@ class PayrollRun extends Model
             'pay_date' => 'date:Y-m-d',
             'month_start' => 'date:Y-m-d',
             'data_through' => 'date:Y-m-d',
+            'thirteenth_month_percent' => 'integer',
             'employee_count' => 'integer',
             'gross_pay' => 'decimal:2',
             'employee_shares' => 'decimal:2',
@@ -207,6 +218,34 @@ class PayrollRun extends Model
             ->whereIn('payroll_runs.status', self::LIVE_STATUSES);
     }
 
+    /** @param Builder<PayrollRun> $query */
+    public function scopeEditable(Builder $query): void
+    {
+        $query->whereIn('payroll_runs.status', self::EDITABLE_STATUSES);
+    }
+
+    /**
+     * @param  Builder<PayrollRun>  $runQuery
+     * @param  list<int>  $employeeIds
+     * @return list<int> the employees that have a line or an included member row in the runs of the query
+     */
+    public static function listEmployeeIdsInRuns(Builder $runQuery, array $employeeIds): array
+    {
+        $runIds = $runQuery->pluck('payroll_runs.id');
+        $memberIds = PayrollRunMember::whereIn('payroll_run_id', $runIds)->whereIn('employee_id', $employeeIds)->where('is_excluded', false)->pluck('employee_id');
+        $lineIds = PayrollRunLine::whereIn('payroll_run_id', $runIds)->whereIn('employee_id', $employeeIds)->pluck('employee_id');
+
+        return $memberIds->merge($lineIds)->map(fn ($employeeId) => (int) $employeeId)->unique()->values()->all();
+    }
+
+    /** @param Builder<PayrollRun> $query */
+    public function scopeLiveFinalPayFor(Builder $query, int $employeeId): void
+    {
+        $query->where('payroll_runs.purpose', self::PURPOSE_FINAL_PAY)
+            ->where('payroll_runs.status', '!=', self::STATUS_CANCELLED)
+            ->whereHas('members', fn (Builder $memberQuery) => $memberQuery->where('employee_id', $employeeId));
+    }
+
     // the caller opens the transaction; this must be its first statement on the run
     public static function lockForWrite(int $id): self
     {
@@ -241,6 +280,40 @@ class PayrollRun extends Model
     public function isRegular(): bool
     {
         return $this->type === self::TYPE_REGULAR;
+    }
+
+    public function isAnnualizing(): bool
+    {
+        return in_array($this->purpose, self::ANNUALIZING_PURPOSES, true);
+    }
+
+    public function isFinalPay(): bool
+    {
+        return $this->purpose === self::PURPOSE_FINAL_PAY;
+    }
+
+    // a regular run and a final pay run settle the deferral, carried-day and loan ledgers
+    public function isSettlingLedgers(): bool
+    {
+        return $this->isRegular() || $this->isFinalPay();
+    }
+
+    // a final pay run belongs to the separation year (its data date); every other run to the year of its pay date
+    public function findPurposeYear(): int
+    {
+        if ($this->isFinalPay() && $this->data_through !== null) {
+            return $this->data_through->year;
+        }
+
+        return $this->pay_date->year;
+    }
+
+    /** @param list<int> $employeeIds */
+    public function addMembers(array $employeeIds): void
+    {
+        foreach ($employeeIds as $employeeId) {
+            $this->members()->create(['employee_id' => $employeeId]);
+        }
     }
 
     public function isEditable(): bool

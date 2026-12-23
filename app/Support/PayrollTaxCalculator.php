@@ -13,6 +13,8 @@ class PayrollTaxCalculator
 {
     public const CODE_WITHHOLDING_TAX = 'WITHHOLDING_TAX';
 
+    public const REFUND_REMARK = 'Annualized tax refund %d';
+
     // a minimum wage earner's basic pay and its statutory premiums are exempt from tax
     private const EXEMPT_CODES = [
         PayItemType::CODE_BASIC, PayItemType::CODE_ABSENCES, PayItemType::CODE_TARDINESS,
@@ -27,6 +29,12 @@ class PayrollTaxCalculator
         $draft->setAttribute('taxable_pay', AssessmentCalculator::formatMoney($taxablePay));
         $draft->setAttribute('withholding_version_id', $this->context->withholding->getVersionId());
 
+        if ($this->context->run->isAnnualizing()) {
+            $this->applyAnnualTax($taxablePay, $draft);
+
+            return;
+        }
+
         $taxAmount = $this->context->run->isRegular() ? $this->calculateRegularTax($taxablePay, $draft) : $this->calculateOffCycleTax($taxablePay);
 
         if ($taxAmount->isPositive()) {
@@ -37,6 +45,35 @@ class PayrollTaxCalculator
                 'name' => 'Withholding tax',
                 'amount' => AssessmentCalculator::formatMoney($taxAmount),
                 'statutory_table_version_id' => $this->context->withholding->getVersionId(),
+            ]);
+        }
+    }
+
+    // the annual tax replaces the D16 tax: more tax due is withheld from this line, less is refunded to it (MIS-57 D6)
+    private function applyAnnualTax(BigDecimal $taxablePay, PayrollLineDraft $draft): void
+    {
+        $annualizer = new TaxAnnualizer($this->context->withholding, $this->inputs->yearLines, $this->inputs->previousIncome);
+        $figures = $annualizer->annualize($taxablePay);
+        $draft->setAnnualization($figures);
+
+        if (BigDecimal::of($figures['additional_tax'])->isPositive()) {
+            $draft->addItem([
+                'kind' => PayrollRunItem::KIND_TAX,
+                'source' => PayrollRunItem::SOURCE_STATUTORY,
+                'code' => self::CODE_WITHHOLDING_TAX,
+                'name' => 'Withholding tax',
+                'amount' => $figures['additional_tax'],
+                'statutory_table_version_id' => $this->context->withholding->getVersionId(),
+            ]);
+        }
+
+        if (BigDecimal::of($figures['tax_refund'])->isPositive()) {
+            $draft->addItem([
+                ...PayrollRunContext::describeItemType($this->context->findType(PayItemType::CODE_TAX_REFUND)),
+                'kind' => PayrollRunItem::KIND_EARNING,
+                'source' => PayrollRunItem::SOURCE_COMPUTED,
+                'amount' => $figures['tax_refund'],
+                'remarks' => sprintf(self::REFUND_REMARK, $this->context->run->findPurposeYear()),
             ]);
         }
     }

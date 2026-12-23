@@ -38,6 +38,8 @@ class PayrollRunResource extends JsonResource
             'id' => $this->id,
             'run_number' => $this->run_number,
             'type' => $this->type,
+            'purpose' => $this->purpose,
+            'thirteenth_month_percent' => $this->thirteenth_month_percent,
             'status' => $this->status,
             'pay_period' => $this->describePeriod(),
             'pay_date' => $this->pay_date->toDateString(),

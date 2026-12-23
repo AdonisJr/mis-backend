@@ -66,6 +66,23 @@ class PayrollRunResourceTest extends TestCase
         $this->assertSame(['sss' => 'second', 'philhealth' => 'second', 'pagibig' => 'second'], $lineDetail['contribution_timings']);
     }
 
+    public function test_purpose_and_percent_are_listed_and_filterable(): void
+    {
+        $thirteenthRun = PayrollRun::factory()->thirteenthMonth(50)->create();
+        PayrollRun::factory()->annualization()->create();
+        PayrollRun::factory()->finalPay()->create();
+        PayrollRun::factory()->create();
+
+        $filtered = $this->actAsHr()->getJson(self::PAYROLL_RUNS_URL.'?purpose=thirteenth_month')->assertOk();
+
+        $this->assertSame([$thirteenthRun->id], array_column($filtered->json('payroll_runs'), 'id'));
+        $this->assertSame(['thirteenth_month', 50], [$filtered->json('payroll_runs.0.purpose'), $filtered->json('payroll_runs.0.thirteenth_month_percent')]);
+        $this->actAsHr()->getJson(self::PAYROLL_RUNS_URL)->assertOk()->assertJsonCount(4, 'payroll_runs');
+        $this->actAsHr()->getJson(self::PAYROLL_RUNS_URL.'?purpose=bonus')->assertUnprocessable()->assertJsonValidationErrors(['purpose']);
+        $this->actAsHr()->postJson(self::PAYROLL_RUNS_URL, ['type' => 'off_cycle', 'pay_date' => '2030-09-30', 'employee_ids' => [$this->createPaidEmployee('monthly', '30000.00')->id]])
+            ->assertCreated()->assertJsonPath('payroll_run.purpose', null)->assertJsonPath('payroll_run.thirteenth_month_percent', null);
+    }
+
     public function test_the_items_exclusions_missing_employees_and_adjustments_have_the_documented_keys(): void
     {
         $employee = $this->createPaidEmployee('monthly', '30000.00');

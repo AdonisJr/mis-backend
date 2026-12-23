@@ -38,6 +38,18 @@ class PayItemType extends Model
 
     public const CODE_PAGIBIG_LOAN = 'PAGIBIG_LOAN';
 
+    public const CODE_THIRTEENTH_MONTH = 'THIRTEENTH_MONTH';
+
+    public const CODE_THIRTEENTH_TAXABLE = 'THIRTEENTH_TAXABLE';
+
+    public const CODE_LEAVE_CONVERSION = 'LEAVE_CONVERSION';
+
+    public const CODE_TAX_REFUND = 'TAX_REFUND';
+
+    public const THIRTEENTH_MONTH_CODES = [self::CODE_THIRTEENTH_MONTH, self::CODE_THIRTEENTH_TAXABLE];
+
+    public const YEAR_END_CODES = [self::CODE_THIRTEENTH_MONTH, self::CODE_THIRTEENTH_TAXABLE, self::CODE_LEAVE_CONVERSION, self::CODE_TAX_REFUND];
+
     public const LOAN_INELIGIBLE_CODES = [self::CODE_BASIC, self::CODE_ABSENCES, self::CODE_TARDINESS];
 
     public const ACCOUNT_TYPES_BY_KIND = [

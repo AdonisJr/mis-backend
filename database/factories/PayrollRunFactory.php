@@ -42,6 +42,21 @@ class PayrollRunFactory extends Factory
         ]);
     }
 
+    public function thirteenthMonth(?int $percent = null): static
+    {
+        return $this->state(fn (array $attributes) => ['purpose' => PayrollRun::PURPOSE_THIRTEENTH_MONTH, 'thirteenth_month_percent' => $percent]);
+    }
+
+    public function annualization(): static
+    {
+        return $this->state(fn (array $attributes) => ['purpose' => PayrollRun::PURPOSE_ANNUALIZATION]);
+    }
+
+    public function finalPay(): static
+    {
+        return $this->state(fn (array $attributes) => ['purpose' => PayrollRun::PURPOSE_FINAL_PAY]);
+    }
+
     public function computed(): static
     {
         return $this->state(fn (array $attributes) => [

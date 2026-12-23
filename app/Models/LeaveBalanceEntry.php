@@ -26,6 +26,8 @@ class LeaveBalanceEntry extends Model
 
     public const TYPE_CANCEL_CREDIT = 'cancel_credit';
 
+    public const TYPE_CASH_CONVERSION = 'cash_conversion';
+
     public const TYPES = [
         self::TYPE_ACCRUAL,
         self::TYPE_CARRY_IN,
@@ -34,6 +36,7 @@ class LeaveBalanceEntry extends Model
         self::TYPE_ADJUSTMENT,
         self::TYPE_REQUEST_DEBIT,
         self::TYPE_CANCEL_CREDIT,
+        self::TYPE_CASH_CONVERSION,
     ];
 
     // the one balance total each entry type moves
@@ -45,10 +48,13 @@ class LeaveBalanceEntry extends Model
         self::TYPE_EXPIRY => 'expired',
         self::TYPE_REQUEST_DEBIT => 'used',
         self::TYPE_CANCEL_CREDIT => 'used',
+        self::TYPE_CASH_CONVERSION => 'used',
     ];
 
     // these totals count days taken away, so an entry's signed effect is the negative of the change
     public const SUBTRACTING_COLUMNS = ['used', 'carried_out', 'expired'];
+
+    public const KEY_CASH_CONVERSION = 'cash_conversion';
 
     public const KEY_CARRY_OUT = 'carry_out';
 

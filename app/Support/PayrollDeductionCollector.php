@@ -23,16 +23,19 @@ class PayrollDeductionCollector
     // claim order: earlier deferrals, recurring deductions, adjustment deductions, then loans
     public function addClaims(PayrollLineDraft $draft): void
     {
-        $isRegular = $this->context->run->isRegular();
+        $run = $this->context->run;
 
-        if ($isRegular) {
+        if ($run->isSettlingLedgers()) {
             $this->addDeferralClaims($draft);
+        }
+
+        if ($run->isRegular()) {
             $this->addRecurringClaims($draft);
         }
 
         $this->addAdjustmentClaims($draft);
 
-        if ($isRegular) {
+        if ($run->isSettlingLedgers()) {
             $this->addLoanClaims($draft);
         }
     }

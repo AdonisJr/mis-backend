@@ -47,6 +47,7 @@ class LeaveType extends Model
         'code',
         'name',
         'is_paid',
+        'is_cash_convertible',
         'is_half_day_allowed',
         'requires_confirmation',
         'eligible_sex',
@@ -67,6 +68,7 @@ class LeaveType extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
+        'is_cash_convertible' => false,
         'is_active' => true,
         'is_statutory' => false,
     ];
@@ -80,6 +82,7 @@ class LeaveType extends Model
     {
         return [
             'is_paid' => 'boolean',
+            'is_cash_convertible' => 'boolean',
             'is_half_day_allowed' => 'boolean',
             'requires_confirmation' => 'boolean',
             'eligible_employment_types' => 'array',

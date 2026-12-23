@@ -40,6 +40,7 @@ class StoreLeaveTypeRequest extends FormRequest
             'code' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9_]+$/'],
             'name' => ['required', 'string', 'max:100'],
             'is_paid' => ['required', 'boolean'],
+            'is_cash_convertible' => ['sometimes', 'boolean'],
             'is_half_day_allowed' => ['required', 'boolean'],
             'requires_confirmation' => ['required', 'boolean'],
             'eligible_sex' => ['nullable', 'string', Rule::in(Employee::SEXES)],
@@ -83,7 +84,7 @@ class StoreLeaveTypeRequest extends FormRequest
         $isCarryingOver = $this->boolean('is_carry_over_allowed');
         $employmentTypes = array_values($validatedFields['eligible_employment_types'] ?? []);
 
-        return [
+        $typeAttributes = [
             'code' => $validatedFields['code'],
             'name' => $validatedFields['name'],
             'is_paid' => $this->boolean('is_paid'),
@@ -100,6 +101,9 @@ class StoreLeaveTypeRequest extends FormRequest
             'carry_over_expiry_months' => $isCarryingOver && isset($validatedFields['carry_over_expiry_months']) ? (int) $validatedFields['carry_over_expiry_months'] : null,
             'max_days_per_request' => $validatedFields['max_days_per_request'] ?? null,
         ];
+
+        // a left-out flag keeps the stored value
+        return $this->has('is_cash_convertible') ? [...$typeAttributes, 'is_cash_convertible' => $this->boolean('is_cash_convertible')] : $typeAttributes;
     }
 
     protected function prepareForValidation(): void

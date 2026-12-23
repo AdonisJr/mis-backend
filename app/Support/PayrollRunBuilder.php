@@ -35,7 +35,10 @@ class PayrollRunBuilder
 
     public function computeAll(User $actor): void
     {
-        $this->run->forceFill(['data_through' => CarbonImmutable::yesterday()->toDateString()]);
+        // a final pay run keeps the separation date it was created with
+        if (! $this->run->isFinalPay()) {
+            $this->run->forceFill(['data_through' => CarbonImmutable::yesterday()->toDateString()]);
+        }
 
         if ($this->run->isRegular()) {
             $this->run->forceFill(['pay_date' => $this->run->payPeriod->pay_date->toDateString()]);
