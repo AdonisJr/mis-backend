@@ -5,9 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\SearchesPaginatedLists;
 use App\Http\Requests\ListLeaveRequestsRequest;
 use App\Http\Requests\PreviewLeaveDayCountRequest;
+use App\Http\Requests\PreviewOwnLeaveDayCountRequest;
+use App\Http\Requests\SelfServiceRequest;
 use App\Http\Requests\StoreLeaveRequestRequest;
+use App\Http\Requests\StoreOwnLeaveRequestRequest;
 use App\Http\Resources\LeaveRequestDetailResource;
 use App\Http\Resources\LeaveRequestResource;
+use App\Http\Resources\OwnLeaveRequestDetailResource;
+use App\Http\Resources\OwnLeaveRequestResource;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestEvent;
@@ -21,7 +26,7 @@ class LeaveRequestController extends Controller
 {
     use SearchesPaginatedLists;
 
-    private const LIST_RELATIONS = ['employee.department.head', 'leaveType', 'requestedBy', 'decidedBy', 'cancelledBy'];
+    public const LIST_RELATIONS = ['employee.department.head', 'leaveType', 'requestedBy', 'decidedBy', 'cancelledBy'];
 
     private const DETAIL_RELATIONS = [...self::LIST_RELATIONS, 'events.user'];
 
@@ -60,7 +65,53 @@ class LeaveRequestController extends Controller
         ]);
     }
 
+    public function listOwnRequests(SelfServiceRequest $request): JsonResponse
+    {
+        $requestPage = LeaveRequest::with(self::LIST_RELATIONS)
+            ->where('employee_id', $request->findOwnEmployee()->id)
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->paginate();
+
+        return response()->json([
+            'leave_requests' => OwnLeaveRequestResource::collection($requestPage->getCollection()),
+            'meta' => $this->buildPageMeta($requestPage),
+        ]);
+    }
+
+    public function previewOwnDayCount(PreviewOwnLeaveDayCountRequest $request): JsonResponse
+    {
+        return $this->previewDayCount($request);
+    }
+
     public function createRequest(StoreLeaveRequestRequest $request): JsonResponse
+    {
+        $leaveRequest = $this->storeWithinTransaction($request);
+
+        if ($leaveRequest instanceof JsonResponse) {
+            return $leaveRequest;
+        }
+
+        return $this->buildDetailResponse($leaveRequest->load(self::DETAIL_RELATIONS), Response::HTTP_CREATED);
+    }
+
+    public function createOwnRequest(StoreOwnLeaveRequestRequest $request): JsonResponse
+    {
+        $leaveRequest = $this->storeWithinTransaction($request);
+
+        if ($leaveRequest instanceof JsonResponse) {
+            return $leaveRequest;
+        }
+
+        return response()->json(['leave_request' => OwnLeaveRequestDetailResource::make($leaveRequest->load(self::DETAIL_RELATIONS))], Response::HTTP_CREATED);
+    }
+
+    protected function getSearchColumns(): array
+    {
+        return [];
+    }
+
+    private function storeWithinTransaction(StoreLeaveRequestRequest $request): LeaveRequest|JsonResponse
     {
         $leaveRequest = DB::transaction(fn () => $this->createWithinLock($request), LeaveRequest::TRANSACTION_ATTEMPTS);
 
@@ -68,12 +119,7 @@ class LeaveRequestController extends Controller
             return response()->json(['message' => Employee::TIMEKEEPING_LOCKED_MESSAGE], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        return $this->buildDetailResponse($leaveRequest->load(self::DETAIL_RELATIONS), Response::HTTP_CREATED);
-    }
-
-    protected function getSearchColumns(): array
-    {
-        return [];
+        return $leaveRequest;
     }
 
     // lock order: employee, then the new request; the re-checks run again because the validation read the rows unlocked

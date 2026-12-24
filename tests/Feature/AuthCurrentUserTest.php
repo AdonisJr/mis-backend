@@ -34,6 +34,7 @@ class AuthCurrentUserTest extends TestCase
                 'name' => $adminUser->name,
                 'email' => $adminUser->email,
                 'roles' => [Role::ADMIN],
+                'must_change_password' => false,
             ]]);
     }
 

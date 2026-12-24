@@ -36,7 +36,7 @@ class AuthLoginTest extends TestCase
         ]);
 
         $loginResponse->assertOk()
-            ->assertExactJsonStructure(['token', 'user' => ['id', 'name', 'email', 'roles']])
+            ->assertExactJsonStructure(['token', 'user' => ['id', 'name', 'email', 'roles', 'must_change_password']])
             ->assertJsonPath('user.id', $adminUser->id)
             ->assertJsonPath('user.email', $adminUser->email)
             ->assertJsonPath('user.roles', [Role::ADMIN])

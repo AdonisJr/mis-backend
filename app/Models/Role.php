@@ -24,6 +24,8 @@ class Role extends Model
 
     public const HR = 'hr';
 
+    public const EMPLOYEE = 'employee';
+
     public const STUDENT = 'student';
 
     public const PARENT = 'parent';
@@ -61,7 +63,7 @@ class Role extends Model
     public const RFID_ASSIGN_ROLES = [self::ADMIN, self::REGISTRAR, self::HR];
 
     // assignable and session roles; the session group also holds the school-year, term and grade-level picker reads; teacher stays last for the route reachability test
-    public const EMPLOYEE_ROLES = [self::ADMIN, self::REGISTRAR, self::CASHIER, self::ACCOUNTANT, self::HR, self::TEACHER];
+    public const EMPLOYEE_ROLES = [self::ADMIN, self::REGISTRAR, self::CASHIER, self::ACCOUNTANT, self::HR, self::EMPLOYEE, self::TEACHER];
 
     // the /mobile group: students and parents
     public const MOBILE_ROLES = [self::STUDENT, self::PARENT];

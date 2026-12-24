@@ -6,8 +6,10 @@ use App\Models\EmployeeLoan;
 use App\Models\EmployeeLoanPayment;
 use App\Models\JournalEntry;
 use App\Models\PayPeriod;
+use App\Models\PayrollPayslip;
 use App\Models\PayrollRun;
 use App\Models\PayrollRunItem;
+use App\Notifications\PayslipAvailableNotification;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +37,10 @@ class PayrollRunPosting
         $loans = $this->lockLoans($run);
 
         try {
-            return DB::transaction(fn () => $this->postWithinSavepoint($run, $loans), PayrollRun::TRANSACTION_ATTEMPTS);
+            $isPosted = DB::transaction(fn () => $this->postWithinSavepoint($run, $loans), PayrollRun::TRANSACTION_ATTEMPTS);
+            $isPosted && $this->notifyGeneratedPayslips($run);
+
+            return $isPosted;
         } catch (InvalidArgumentException) {
             // the savepoint dropped the entry and every loan payment; the run stays approved
             $this->billingPosting->lastFailureReason = UnpostedEventFinder::REASON_LOAN_REFUSED;
@@ -43,6 +48,13 @@ class PayrollRunPosting
 
             return false;
         }
+    }
+
+    // payslips generated while the run was only approved are announced once the run is posted
+    private function notifyGeneratedPayslips(PayrollRun $run): void
+    {
+        $run->payslips()->whereNotNull('payroll_payslips.generated_at')->with('line.employee.user', 'line.run')->get()
+            ->each(fn (PayrollPayslip $payslip) => PayslipAvailableNotification::notifyEmployee($payslip));
     }
 
     // a run with no payable line is marked paid right after posting, which locks the period: lock it before the loans

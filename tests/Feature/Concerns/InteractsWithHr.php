@@ -60,7 +60,7 @@ trait InteractsWithHr
         'pay_basis', 'current_rate', 'payment_method', 'bank_name', 'bank_account_no', 'created_at', 'updated_at',
     ];
 
-    private const CATALOG_KEYS = ['id', 'name', 'description', 'is_active', 'is_used', 'created_at', 'updated_at'];
+    private const CATALOG_KEYS = ['id', 'name', 'description', 'is_employee_visible', 'is_active', 'is_used', 'created_at', 'updated_at'];
 
     private const DEPARTMENT_KEYS = ['id', 'name', 'code', 'is_active', 'head', 'is_used', 'created_at', 'updated_at'];
 

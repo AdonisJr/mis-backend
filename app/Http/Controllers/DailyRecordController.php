@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\SearchesPaginatedLists;
 use App\Http\Requests\ListDailyRecordsRequest;
+use App\Http\Requests\ShowOwnDailyRecordsRequest;
 use App\Http\Resources\EmployeeDailyRecordResource;
 use App\Http\Resources\PayPeriodResource;
 use App\Http\Resources\TimekeepingEmployeeResource;
@@ -35,6 +36,21 @@ class DailyRecordController extends Controller
             'dates' => $this->listDates($dateFrom, $dateTo),
             'employees' => $employeePage->getCollection()->map(fn (Employee $employee) => $this->buildEmployeeRow($builder, $employee))->all(),
             'meta' => $this->buildPageMeta($employeePage),
+        ]);
+    }
+
+    public function listOwnDailyRecords(ShowOwnDailyRecordsRequest $request): JsonResponse
+    {
+        $payPeriod = $request->findPayPeriod();
+        [$dateFrom, $dateTo] = $request->resolveDateRange();
+        $employee = $request->findOwnEmployee()->load('department');
+        $builder = new DailyRecordBuilder([$employee], $dateFrom, $dateTo);
+        $builder->build();
+
+        return response()->json([
+            'pay_period' => $payPeriod === null ? null : PayPeriodResource::summarise($payPeriod),
+            'dates' => $this->listDates($dateFrom, $dateTo),
+            ...$this->buildEmployeeRow($builder, $employee),
         ]);
     }
 

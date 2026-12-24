@@ -58,6 +58,17 @@ class HrDocumentTypeCrudTest extends TestCase
             ->assertJsonPath('document_type.is_used', false);
     }
 
+    public function test_hr_creates_and_updates_the_employee_visibility_flag(): void
+    {
+        $createResponse = $this->withToken($this->hrToken)->postJson(self::DOCUMENT_TYPES_URL, ['name' => 'Payslip Copy', 'is_employee_visible' => true])
+            ->assertCreated()
+            ->assertJsonPath('document_type.is_employee_visible', true);
+        $typeUrl = self::DOCUMENT_TYPES_URL.'/'.$createResponse->json('document_type.id');
+
+        $this->withToken($this->hrToken)->putJson($typeUrl, ['name' => 'Payslip Copy'])->assertOk()->assertJsonPath('document_type.is_employee_visible', false);
+        $this->withToken($this->hrToken)->putJson($typeUrl, ['name' => 'Payslip Copy', 'is_employee_visible' => 'maybe'])->assertUnprocessable()->assertJsonValidationErrors('is_employee_visible');
+    }
+
     public function test_create_rejects_invalid_fields(): void
     {
         $invalidCases = [

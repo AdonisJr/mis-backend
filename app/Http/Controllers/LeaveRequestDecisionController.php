@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\DecideLeaveRequestRequest;
+use App\Http\Requests\SelfServiceRequest;
 use App\Http\Requests\StoreLeaveRequestRequest;
 use App\Http\Resources\LeaveRequestDetailResource;
+use App\Http\Resources\OwnLeaveRequestDetailResource;
 use App\Models\Employee;
 use App\Models\LeaveBalanceEntry;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestEvent;
+use App\Notifications\RequestDecidedNotification;
 use App\Support\LeaveBalanceCheck;
 use App\Support\LeaveBalanceLedger;
 use App\Support\LeaveDayCounter;
@@ -26,6 +29,8 @@ class LeaveRequestDecisionController extends Controller
 
     public const STARTED_MESSAGE = 'An approved request can only be cancelled before its start date.';
 
+    public const OWN_CANCEL_MESSAGE = 'Only a pending request can be cancelled here. Ask HR to cancel an approved leave.';
+
     private const DETAIL_RELATIONS = ['employee.department.head', 'leaveType', 'requestedBy', 'decidedBy', 'cancelledBy', 'events.user'];
 
     private const ACTION_BY_STATUS = [
@@ -37,15 +42,19 @@ class LeaveRequestDecisionController extends Controller
     public function approveRequest(DecideLeaveRequestRequest $request, int $id): JsonResponse
     {
         $employeeId = LeaveRequest::findOrFail($id)->employee_id;
+        $outcome = DB::transaction(fn () => $this->approveWithinLock($id, $employeeId), LeaveRequest::TRANSACTION_ATTEMPTS);
+        $outcome instanceof LeaveRequest && RequestDecidedNotification::notifySubject($outcome);
 
-        return $this->finish(DB::transaction(fn () => $this->approveWithinLock($id, $employeeId), LeaveRequest::TRANSACTION_ATTEMPTS));
+        return $this->finish($outcome);
     }
 
     public function rejectRequest(DecideLeaveRequestRequest $request, int $id): JsonResponse
     {
         $employeeId = LeaveRequest::findOrFail($id)->employee_id;
+        $outcome = DB::transaction(fn () => $this->rejectWithinLock($id, $employeeId), LeaveRequest::TRANSACTION_ATTEMPTS);
+        $outcome instanceof LeaveRequest && RequestDecidedNotification::notifySubject($outcome);
 
-        return $this->finish(DB::transaction(fn () => $this->rejectWithinLock($id, $employeeId), LeaveRequest::TRANSACTION_ATTEMPTS));
+        return $this->finish($outcome);
     }
 
     public function cancelRequest(int $id): JsonResponse
@@ -53,6 +62,15 @@ class LeaveRequestDecisionController extends Controller
         $employeeId = LeaveRequest::findOrFail($id)->employee_id;
 
         return $this->finish(DB::transaction(fn () => $this->cancelWithinLock($id, $employeeId), LeaveRequest::TRANSACTION_ATTEMPTS));
+    }
+
+    public function cancelOwnRequest(SelfServiceRequest $request, int $id): JsonResponse
+    {
+        // another employee's row answers 404, never 403
+        $employeeId = LeaveRequest::where('employee_id', $request->findOwnEmployee()->id)->findOrFail($id)->employee_id;
+        $outcome = DB::transaction(fn () => $this->cancelPendingWithinLock($id, $employeeId), LeaveRequest::TRANSACTION_ATTEMPTS);
+
+        return $this->finish($outcome, OwnLeaveRequestDetailResource::class);
     }
 
     // lock order: employee, then the request, then the balances by year ascending
@@ -99,6 +117,22 @@ class LeaveRequestDecisionController extends Controller
             return $this->buildRefusal($refusalMessage);
         }
 
+        return $this->saveCancellation($leaveRequest);
+    }
+
+    private function cancelPendingWithinLock(int $id, int $employeeId): LeaveRequest|JsonResponse
+    {
+        $leaveRequest = $this->lockRequest($id, $employeeId);
+
+        if (! $leaveRequest->isPending()) {
+            return $this->buildRefusal(self::OWN_CANCEL_MESSAGE);
+        }
+
+        return $this->saveCancellation($leaveRequest);
+    }
+
+    private function saveCancellation(LeaveRequest $leaveRequest): LeaveRequest
+    {
         $creditedDays = $this->creditDebits($leaveRequest);
         $leaveRequest->forceFill(['status' => LeaveRequest::STATUS_CANCELLED, 'cancelled_by_user_id' => auth()->id(), 'cancelled_at' => now()]);
         $this->saveTransition($leaveRequest, ['credited' => $creditedDays]);
@@ -231,13 +265,14 @@ class LeaveRequestDecisionController extends Controller
         ]);
     }
 
-    private function finish(LeaveRequest|JsonResponse $outcome): JsonResponse
+    /** @param class-string<LeaveRequestDetailResource> $resourceClass */
+    private function finish(LeaveRequest|JsonResponse $outcome, string $resourceClass = LeaveRequestDetailResource::class): JsonResponse
     {
         if ($outcome instanceof JsonResponse) {
             return $outcome;
         }
 
-        return response()->json(['leave_request' => LeaveRequestDetailResource::make($outcome->load(self::DETAIL_RELATIONS))]);
+        return response()->json(['leave_request' => $resourceClass::make($outcome->load(self::DETAIL_RELATIONS))]);
     }
 
     private function buildRefusal(string $message): JsonResponse

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ChangeStaffPasswordRequest;
 use App\Http\Requests\LoginUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Role;
@@ -45,6 +46,16 @@ class AuthController extends Controller
         return response()->json([
             'user' => UserResource::make($request->user()->load('roles')),
         ]);
+    }
+
+    public function changePassword(ChangeStaffPasswordRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $user->forceFill(['password' => $request->validated('password'), 'must_change_password' => false])->save();
+        // tokens minted with the temporary password must not outlive it; the gate checks only the user flag
+        $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
+
+        return response()->json(['user' => UserResource::make($user->load('roles'))]);
     }
 
     public function logout(Request $request): Response

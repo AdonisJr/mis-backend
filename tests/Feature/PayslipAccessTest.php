@@ -81,7 +81,7 @@ class PayslipAccessTest extends TestCase
     public function test_the_seven_routes_carry_the_hr_roles(): void
     {
         $hrMiddleware = 'role:'.implode(',', Role::HR_ROLES);
-        $payslipRoutes = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => str_contains($route->uri(), 'payslip'));
+        $payslipRoutes = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => str_starts_with($route->uri(), 'api/mis/hr/') && str_contains($route->uri(), 'payslip'));
 
         $this->assertCount(7, $payslipRoutes);
         foreach ($payslipRoutes as $route) {
