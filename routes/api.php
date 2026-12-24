@@ -28,6 +28,7 @@ use App\Http\Controllers\EmployeePayScheduleController;
 use App\Http\Controllers\EmployeeRateChangeController;
 use App\Http\Controllers\EmployeeRecurringItemController;
 use App\Http\Controllers\EmployeeWorkScheduleController;
+use App\Http\Controllers\EmployerProfileController;
 use App\Http\Controllers\EmploymentContractController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\FeeItemController;
@@ -351,6 +352,9 @@ Route::prefix('mis')->group(function () {
         Route::get('/reports/remittance-due', [FinancialReportController::class, 'showRemittanceDue']);
     });
 
+    // the government remittance and BIR report routes; employee rows are for the hr roles only
+    Route::prefix('reports')->middleware(['auth:sanctum', 'role:'.implode(',', Role::REMITTANCE_ROLES)])->group(base_path('routes/government-reports.php'));
+
     Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(function () {
         Route::get('/departments', [DepartmentController::class, 'listDepartments']);
         Route::post('/departments', [DepartmentController::class, 'createDepartment']);
@@ -476,6 +480,8 @@ Route::prefix('mis')->group(function () {
         Route::put('/disbursement-vouchers/{id}/approve', [DisbursementVoucherController::class, 'approveVoucher'])->whereNumber('id');
         Route::post('/accounting-periods/reopen', [AccountingPeriodController::class, 'reopenPeriod']);
         Route::get('/hr/audit-logs', [HrEmployeeAuditController::class, 'listAuditLogs']);
+        Route::get('/employer-profile', [EmployerProfileController::class, 'showProfile']);
+        Route::put('/employer-profile', [EmployerProfileController::class, 'updateProfile']);
         Route::post('/year-end-closes/post', [YearEndCloseController::class, 'postClose']);
         Route::post('/year-end-closes/undo', [YearEndCloseController::class, 'undoClose']);
         Route::put('/school-years/set-active/{id}', [SchoolYearController::class, 'setActiveSchoolYear'])->whereNumber('id');

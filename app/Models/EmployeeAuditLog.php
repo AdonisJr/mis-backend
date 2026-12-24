@@ -27,6 +27,8 @@ class EmployeeAuditLog extends Model
 
     public const ACTION_PAYSLIP_EMAIL = 'payslip_email';
 
+    public const ACTION_GOVERNMENT_REPORT = 'government_report';
+
     public const ACTIONS = [
         self::ACTION_VIEW_SENSITIVE,
         self::ACTION_REVEAL,
@@ -38,6 +40,7 @@ class EmployeeAuditLog extends Model
         self::ACTION_BANK_FILE_EXPORT,
         self::ACTION_PAYSLIP_DOWNLOAD,
         self::ACTION_PAYSLIP_EMAIL,
+        self::ACTION_GOVERNMENT_REPORT,
     ];
 
     /**

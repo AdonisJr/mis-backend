@@ -111,6 +111,28 @@ class PayrollRunLine extends Model
             ->whereDate('payroll_runs.pay_date', '<=', sprintf('%04d-12-31', $year)));
     }
 
+    // the lines of posted runs in a tax year: a final pay run with a data date counts in the year of that date, every other run in the year of its pay date
+    /** @param Builder<PayrollRunLine> $query */
+    public function scopePostedInTaxYear(Builder $query, int $year): void
+    {
+        $yearStart = sprintf('%04d-01-01', $year);
+        $yearEnd = sprintf('%04d-12-31', $year);
+        $isDatedFinalPay = fn (Builder $runQuery) => $runQuery
+            ->where('payroll_runs.purpose', PayrollRun::PURPOSE_FINAL_PAY)
+            ->whereNotNull('payroll_runs.data_through');
+
+        $query->whereHas('run', fn (Builder $runQuery) => $runQuery
+            ->whereIn('payroll_runs.status', PayrollRun::POSTED_STATUSES)
+            ->where(fn (Builder $yearQuery) => $yearQuery
+                ->where(fn (Builder $finalQuery) => $isDatedFinalPay($finalQuery)
+                    ->whereDate('payroll_runs.data_through', '>=', $yearStart)
+                    ->whereDate('payroll_runs.data_through', '<=', $yearEnd))
+                ->orWhere(fn (Builder $otherQuery) => $otherQuery
+                    ->whereNot($isDatedFinalPay)
+                    ->whereDate('payroll_runs.pay_date', '>=', $yearStart)
+                    ->whereDate('payroll_runs.pay_date', '<=', $yearEnd))));
+    }
+
     public function isPaid(): bool
     {
         return $this->payroll_payment_id !== null;
