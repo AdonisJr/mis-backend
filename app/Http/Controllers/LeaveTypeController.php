@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\SearchesPaginatedLists;
 use App\Http\Requests\ListHrCatalogRequest;
 use App\Http\Requests\ListProgramsRequest;
+use App\Http\Requests\SelfServiceRequest;
 use App\Http\Requests\StoreDepartmentRequest;
 use App\Http\Requests\StoreLeaveTypeRequest;
 use App\Http\Requests\UpdateLeaveTypeRequest;
 use App\Http\Resources\LeaveTypeResource;
+use App\Http\Resources\SelfLeaveTypeResource;
 use App\Models\LeaveType;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -36,6 +38,22 @@ class LeaveTypeController extends Controller
         $this->applySearch($listQuery, (string) $request->validated('search'));
 
         return response()->json(['leave_types' => LeaveTypeResource::collection($listQuery->get())]);
+    }
+
+    // an unpaginated picker, like the */active lists: the types this employee can file for without HR confirmation
+    public function listOwnTypes(SelfServiceRequest $request): JsonResponse
+    {
+        $employee = $request->findOwnEmployee();
+        $today = CarbonImmutable::today();
+        $eligibleTypes = LeaveType::where('is_active', true)
+            ->where('requires_confirmation', false)
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (LeaveType $leaveType) => $leaveType->isEligible($employee, $today))
+            ->values();
+
+        return response()->json(['leave_types' => SelfLeaveTypeResource::collection($eligibleTypes)]);
     }
 
     public function showType(int $id): JsonResponse

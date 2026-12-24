@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\SearchesPaginatedLists;
 use App\Http\Requests\ListLeaveBalancesRequest;
 use App\Http\Requests\ShowEmployeeLeaveBalancesRequest;
+use App\Http\Requests\ShowOwnLeaveBalancesRequest;
 use App\Http\Resources\LeaveBalanceDetailResource;
 use App\Http\Resources\LeaveBalanceResource;
 use App\Http\Resources\TimekeepingEmployeeResource;
@@ -62,6 +63,11 @@ class LeaveBalanceController extends Controller
             'year' => $year,
             'balances' => $this->buildBalanceResources($this->sortByTypeCode($this->buildBalanceQuery($year)->where('employee_id', $id)->get()), LeaveBalanceCheck::indexPendingDays([$id])),
         ]);
+    }
+
+    public function listOwnBalances(ShowOwnLeaveBalancesRequest $request): JsonResponse
+    {
+        return $this->listEmployeeBalances($request, $request->findOwnEmployee()->id);
     }
 
     public function showBalance(int $id): JsonResponse

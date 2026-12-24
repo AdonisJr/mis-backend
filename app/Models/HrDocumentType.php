@@ -20,7 +20,7 @@ class HrDocumentType extends Model
      *
      * @var list<string>
      */
-    protected $fillable = ['name', 'description'];
+    protected $fillable = ['name', 'description', 'is_employee_visible'];
 
     /**
      * The model's default values for attributes.
@@ -39,6 +39,7 @@ class HrDocumentType extends Model
     protected function casts(): array
     {
         return [
+            'is_employee_visible' => 'boolean',
             'is_active' => 'boolean',
         ];
     }

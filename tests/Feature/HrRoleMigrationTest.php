@@ -16,7 +16,7 @@ class HrRoleMigrationTest extends TestCase
 
     public function test_hr_role_exists_on_a_fresh_database_without_seeding(): void
     {
-        $this->assertSame([Role::HR], Role::pluck('name')->all());
+        $this->assertSame([Role::HR, Role::EMPLOYEE], Role::orderBy('id')->pluck('name')->all());
     }
 
     public function test_rerunning_the_migration_adds_no_duplicate(): void

@@ -22,6 +22,7 @@ class HrDocumentTypeResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'description' => $this->description,
+            'is_employee_visible' => $this->is_employee_visible,
             'is_active' => $this->is_active,
             'is_used' => $this->isUsed(),
             'created_at' => $this->created_at,

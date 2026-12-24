@@ -128,6 +128,7 @@ Route::prefix('mis')->group(function () {
     Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::EMPLOYEE_ROLES)])->group(function () {
         Route::get('/user', [AuthController::class, 'fetchCurrentUser']);
         Route::post('/logout', [AuthController::class, 'logout']);
+        Route::put('/password', [AuthController::class, 'changePassword']);
         Route::get('/school-years/get-active', [SchoolYearController::class, 'fetchActiveSchoolYear']);
         Route::get('/school-years', [SchoolYearController::class, 'listSchoolYears']);
         Route::get('/school-years/{id}/terms', [TermController::class, 'listTerms'])->whereNumber('id');
@@ -135,7 +136,7 @@ Route::prefix('mis')->group(function () {
         Route::get('/grade-levels', [GradeLevelController::class, 'listGradeLevels']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::CLASS_LIST_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::CLASS_LIST_ROLES), 'password.changed'])->group(function () {
         Route::get('/my-classes', [ClassListController::class, 'listMyClasses']);
         Route::get('/my-advisory-section', [ClassListController::class, 'showAdvisorySection']);
         Route::get('/classes/{id}/roster', [ClassListController::class, 'showClassRoster'])->whereNumber('id');
@@ -150,14 +151,14 @@ Route::prefix('mis')->group(function () {
         Route::get('/sections/{id}/report-cards', [ReportCardController::class, 'listSectionReportCards'])->whereNumber('id');
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::STAFF_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::STAFF_ROLES), 'password.changed'])->group(function () {
         Route::get('/programs', [ProgramController::class, 'listPrograms']);
         Route::get('/subjects', [SubjectController::class, 'listSubjects']);
         Route::get('/subjects/active', [SubjectController::class, 'listActiveSubjects']);
         Route::get('/curriculum-entries', [CurriculumEntryController::class, 'listEntries']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::REGISTRY_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::REGISTRY_ROLES), 'password.changed'])->group(function () {
         Route::get('/students', [StudentController::class, 'listStudents']);
         Route::post('/students', [StudentController::class, 'createStudent']);
         Route::put('/students/{id}', [StudentController::class, 'updateStudent'])->whereNumber('id');
@@ -232,12 +233,12 @@ Route::prefix('mis')->group(function () {
         Route::get('/reports/missing-requirements', [RequirementReportController::class, 'showMissingRequirements']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::RFID_ASSIGN_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::RFID_ASSIGN_ROLES), 'password.changed'])->group(function () {
         Route::post('/rfid/open', [RfidController::class, 'openRfidChannel']);
         Route::post('/rfid/close', [RfidController::class, 'closeRfidChannel']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::BILLING_READ_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::BILLING_READ_ROLES), 'password.changed'])->group(function () {
         Route::get('/assessments', [AssessmentController::class, 'listAssessments']);
         Route::get('/assessments/{id}', [AssessmentController::class, 'showAssessment'])->whereNumber('id');
         Route::get('/assessments/{id}/history', [AssessmentController::class, 'listHistory'])->whereNumber('id');
@@ -249,7 +250,7 @@ Route::prefix('mis')->group(function () {
         Route::get('/payment-holds/check', [PaymentHoldController::class, 'checkHold']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::ACCOUNTING_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::ACCOUNTING_ROLES), 'password.changed'])->group(function () {
         Route::get('/accounts', [AccountController::class, 'listAccounts']);
         Route::get('/accounts/{id}', [AccountController::class, 'showAccount'])->whereNumber('id');
         Route::post('/accounts', [AccountController::class, 'createAccount']);
@@ -306,21 +307,21 @@ Route::prefix('mis')->group(function () {
         Route::post('/year-end-closes/prepare', [YearEndCloseController::class, 'prepareClose']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::PAYMENT_WRITE_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::PAYMENT_WRITE_ROLES), 'password.changed'])->group(function () {
         Route::post('/payments', [PaymentController::class, 'recordPayment']);
         Route::put('/payments/{id}/void', [PaymentController::class, 'voidPayment'])->whereNumber('id');
         Route::post('/promissory-notes', [PromissoryNoteController::class, 'createNote']);
         Route::put('/promissory-notes/{id}/cancel', [PromissoryNoteController::class, 'cancelNote'])->whereNumber('id');
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::CLOSEOUT_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::CLOSEOUT_ROLES), 'password.changed'])->group(function () {
         Route::get('/cashier-closeouts/my-day', [CashierCloseoutController::class, 'showMyDay']);
         Route::put('/cashier-closeouts/my-day/counts', [CashierCloseoutController::class, 'saveMyDayCounts']);
         Route::put('/cashier-closeouts/my-day/submit', [CashierCloseoutController::class, 'submitMyDay']);
         Route::get('/cashier-closeouts/mine', [CashierCloseoutController::class, 'listMyCloseouts']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::CASH_CONTROL_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::CASH_CONTROL_ROLES), 'password.changed'])->group(function () {
         Route::get('/cashier-closeouts', [CashierCloseoutController::class, 'listCloseouts']);
         Route::get('/cashier-closeouts/{id}', [CashierCloseoutController::class, 'showCloseout'])->whereNumber('id');
         Route::put('/cashier-closeouts/{id}/verify', [CashierCloseoutController::class, 'verifyCloseout'])->whereNumber('id');
@@ -332,30 +333,30 @@ Route::prefix('mis')->group(function () {
         Route::put('/bank-deposits/{id}/void', [BankDepositController::class, 'voidDeposit'])->whereNumber('id');
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_ATTENDANCE_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_ATTENDANCE_ROLES), 'password.changed'])->group(function () {
         Route::get('/dashboard/attendance', [DashboardController::class, 'showAttendance']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_ENROLLMENT_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_ENROLLMENT_ROLES), 'password.changed'])->group(function () {
         Route::get('/dashboard/enrollment', [DashboardController::class, 'showEnrollment']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_COLLECTIONS_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_COLLECTIONS_ROLES), 'password.changed'])->group(function () {
         Route::get('/dashboard/collections', [DashboardController::class, 'showCollections']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_ACCOUNTING_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::DASHBOARD_ACCOUNTING_ROLES), 'password.changed'])->group(function () {
         Route::get('/dashboard/accounting', [DashboardController::class, 'showAccounting']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::REMITTANCE_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'role:'.implode(',', Role::REMITTANCE_ROLES), 'password.changed'])->group(function () {
         Route::get('/reports/remittance-due', [FinancialReportController::class, 'showRemittanceDue']);
     });
 
     // the government remittance and BIR report routes; employee rows are for the hr roles only
-    Route::prefix('reports')->middleware(['auth:sanctum', 'role:'.implode(',', Role::REMITTANCE_ROLES)])->group(base_path('routes/government-reports.php'));
+    Route::prefix('reports')->middleware(['auth:sanctum', 'role:'.implode(',', Role::REMITTANCE_ROLES), 'password.changed'])->group(base_path('routes/government-reports.php'));
 
-    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(function () {
+    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(function () {
         Route::get('/departments', [DepartmentController::class, 'listDepartments']);
         Route::post('/departments', [DepartmentController::class, 'createDepartment']);
         Route::get('/departments/{id}', [DepartmentController::class, 'showDepartment'])->whereNumber('id');
@@ -468,15 +469,21 @@ Route::prefix('mis')->group(function () {
     });
 
     // the leave routes have their own file so this one stays within the file-size limit
-    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(base_path('routes/hr-leave.php'));
+    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(base_path('routes/hr-leave.php'));
 
     // the payroll run routes; the approve route adds the admin-only role inside the file
-    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(base_path('routes/hr-payroll.php'));
+    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(base_path('routes/hr-payroll.php'));
 
     // the year-end payroll routes (13th month, annualization, final pay, certificate of employment, exemption ceilings)
-    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES)])->group(base_path('routes/hr-year-end.php'));
+    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(base_path('routes/hr-year-end.php'));
 
-    Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN])->group(function () {
+    // self-service routes for every staff role; the employee comes from the token, never from input
+    Route::prefix('me')->middleware(['auth:sanctum', 'role:'.implode(',', Role::EMPLOYEE_ROLES), 'password.changed'])->group(base_path('routes/me.php'));
+
+    // HR login creation and change-request review
+    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(base_path('routes/hr-self-service.php'));
+
+    Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN, 'password.changed'])->group(function () {
         Route::put('/disbursement-vouchers/{id}/approve', [DisbursementVoucherController::class, 'approveVoucher'])->whereNumber('id');
         Route::post('/accounting-periods/reopen', [AccountingPeriodController::class, 'reopenPeriod']);
         Route::get('/hr/audit-logs', [HrEmployeeAuditController::class, 'listAuditLogs']);

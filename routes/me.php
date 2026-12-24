@@ -1,0 +1,48 @@
+<?php
+
+use App\Http\Controllers\DailyRecordController;
+use App\Http\Controllers\DepartmentApprovalController;
+use App\Http\Controllers\EmployeeChangeRequestController;
+use App\Http\Controllers\EmployeeDocumentController;
+use App\Http\Controllers\LeaveBalanceController;
+use App\Http\Controllers\LeaveRequestController;
+use App\Http\Controllers\LeaveRequestDecisionController;
+use App\Http\Controllers\LeaveTypeController;
+use App\Http\Controllers\OvertimeRequestController;
+use App\Http\Controllers\PayslipController;
+use App\Http\Controllers\SelfNotificationController;
+use App\Http\Controllers\SelfProfileController;
+use App\Http\Controllers\TimeCorrectionController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/profile', [SelfProfileController::class, 'showProfile']);
+Route::get('/change-requests', [EmployeeChangeRequestController::class, 'listOwnRequests']);
+Route::post('/change-requests', [EmployeeChangeRequestController::class, 'createRequest']);
+Route::put('/change-requests/{id}/cancel', [EmployeeChangeRequestController::class, 'cancelOwnRequest'])->whereNumber('id');
+Route::get('/payslips', [PayslipController::class, 'listOwnPayslips']);
+Route::get('/payslips/{id}/file', [PayslipController::class, 'downloadOwnPayslip'])->whereNumber('id');
+Route::get('/leave-types', [LeaveTypeController::class, 'listOwnTypes']);
+Route::get('/leave-balances', [LeaveBalanceController::class, 'listOwnBalances']);
+Route::get('/leave-requests', [LeaveRequestController::class, 'listOwnRequests']);
+Route::get('/leave-requests/day-count', [LeaveRequestController::class, 'previewOwnDayCount']);
+Route::post('/leave-requests', [LeaveRequestController::class, 'createOwnRequest']);
+Route::put('/leave-requests/{id}/cancel', [LeaveRequestDecisionController::class, 'cancelOwnRequest'])->whereNumber('id');
+Route::get('/dtr', [DailyRecordController::class, 'listOwnDailyRecords']);
+Route::get('/time-corrections', [TimeCorrectionController::class, 'listOwnCorrections']);
+Route::post('/time-corrections', [TimeCorrectionController::class, 'createOwnCorrection']);
+Route::get('/overtime-requests', [OvertimeRequestController::class, 'listOwnRequests']);
+Route::post('/overtime-requests', [OvertimeRequestController::class, 'createOwnRequest']);
+Route::get('/documents', [EmployeeDocumentController::class, 'listOwnDocuments']);
+Route::get('/documents/{id}/file', [EmployeeDocumentController::class, 'downloadOwnDocument'])->whereNumber('id');
+Route::get('/notifications', [SelfNotificationController::class, 'listNotifications']);
+Route::put('/notifications/read-all', [SelfNotificationController::class, 'markAllNotificationsRead']);
+Route::put('/notifications/{notificationId}/read', [SelfNotificationController::class, 'markNotificationRead'])->whereUuid('notificationId');
+Route::get('/approvals/leave-requests', [DepartmentApprovalController::class, 'listLeaveRequests']);
+Route::get('/approvals/time-corrections', [DepartmentApprovalController::class, 'listTimeCorrections']);
+Route::get('/approvals/overtime-requests', [DepartmentApprovalController::class, 'listOvertimeRequests']);
+Route::put('/approvals/leave-requests/{id}/approve', [LeaveRequestDecisionController::class, 'approveRequest'])->whereNumber('id');
+Route::put('/approvals/leave-requests/{id}/reject', [LeaveRequestDecisionController::class, 'rejectRequest'])->whereNumber('id');
+Route::put('/approvals/time-corrections/{id}/approve', [TimeCorrectionController::class, 'approveCorrection'])->whereNumber('id');
+Route::put('/approvals/time-corrections/{id}/reject', [TimeCorrectionController::class, 'rejectCorrection'])->whereNumber('id');
+Route::put('/approvals/overtime-requests/{id}/approve', [OvertimeRequestController::class, 'approveRequest'])->whereNumber('id');
+Route::put('/approvals/overtime-requests/{id}/reject', [OvertimeRequestController::class, 'rejectRequest'])->whereNumber('id');

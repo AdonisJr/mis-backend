@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SelfServiceRequest;
 use App\Http\Resources\EmployeePayslipResource;
 use App\Http\Resources\PayrollPayslipResource;
 use App\Jobs\GeneratePayslipPdfs;
@@ -91,7 +92,27 @@ class PayslipController extends Controller
 
     public function downloadPayslip(Request $request, int $id): Response
     {
-        $payslip = PayrollPayslip::with('line.employee')->findOrFail($id);
+        return $this->buildAuditedDownload($request, PayrollPayslip::with('line.employee')->findOrFail($id));
+    }
+
+    public function listOwnPayslips(SelfServiceRequest $request): JsonResponse
+    {
+        return response()->json(['payslips' => EmployeePayslipResource::collection(PayrollPayslip::listPostedForEmployee($request->findOwnEmployee()))]);
+    }
+
+    public function downloadOwnPayslip(SelfServiceRequest $request, int $id): Response
+    {
+        $ownEmployeeId = $request->findOwnEmployee()->id;
+        $payslip = PayrollPayslip::with('line.employee')
+            ->whereHas('line', fn ($lineQuery) => $lineQuery->where('employee_id', $ownEmployeeId))
+            ->whereHas('line.run', fn ($runQuery) => $runQuery->whereIn('status', PayrollRun::POSTED_STATUSES))
+            ->findOrFail($id);
+
+        return $this->buildAuditedDownload($request, $payslip);
+    }
+
+    private function buildAuditedDownload(Request $request, PayrollPayslip $payslip): Response
+    {
         $employee = $payslip->line->employee;
         $response = (new HrFileStore($employee))->buildDownloadResponse($payslip);
 

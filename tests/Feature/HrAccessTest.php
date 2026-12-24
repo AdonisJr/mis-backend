@@ -20,7 +20,7 @@ class HrAccessTest extends TestCase
 
     private const ADMIN_ONLY_URIS = ['api/mis/hr/audit-logs', 'api/mis/hr/payroll-runs/{id}/approve', 'api/mis/hr/statutory-tables/{id}/activate'];
 
-    private const HR_ROUTE_COUNT = 167;
+    private const HR_ROUTE_COUNT = 172;
 
     private const ROLE_MIDDLEWARE_ALIAS = 'role:';
 
@@ -63,7 +63,7 @@ class HrAccessTest extends TestCase
     {
         $hrRoutes = $this->listHrRoutes();
 
-        foreach (['registrar', 'cashier', 'accountant', 'teacher'] as $roleState) {
+        foreach (['registrar', 'cashier', 'accountant', 'employee', 'teacher'] as $roleState) {
             $roleToken = $this->switchUser(User::factory()->{$roleState}()->create(['email' => $roleState.'@school.test']));
 
             foreach ($hrRoutes as $route) {
@@ -99,7 +99,7 @@ class HrAccessTest extends TestCase
         $this->assertCount(self::HR_ROUTE_COUNT - 3, $reachableRoutes);
     }
 
-    public function test_admin_reaches_all_167_hr_routes(): void
+    public function test_admin_reaches_all_172_hr_routes(): void
     {
         $adminToken = $this->createHrAdminToken();
         $hrRoutes = $this->listHrRoutes();
@@ -118,7 +118,7 @@ class HrAccessTest extends TestCase
         $this->withToken($this->createHrToken())->getJson(self::AUDIT_LOGS_URL)->assertForbidden()->assertExactJson(self::FORBIDDEN_BODY);
     }
 
-    public function test_167_routes_carry_the_hr_roles_and_three_carry_admin_only(): void
+    public function test_172_routes_carry_the_hr_roles_and_three_carry_admin_only(): void
     {
         $hrMiddleware = self::ROLE_MIDDLEWARE_ALIAS.implode(',', Role::HR_ROLES);
         $adminMiddleware = self::ROLE_MIDDLEWARE_ALIAS.Role::ADMIN;
@@ -127,7 +127,7 @@ class HrAccessTest extends TestCase
         $hrRoleRoutes = $hrRoutes->filter(fn (LaravelRoute $route) => in_array($hrMiddleware, $route->gatherMiddleware(), true));
         $adminRoutes = $hrRoutes->filter(fn (LaravelRoute $route) => in_array($adminMiddleware, $route->gatherMiddleware(), true));
 
-        $this->assertCount(166, $hrRoleRoutes);
+        $this->assertCount(171, $hrRoleRoutes);
         $this->assertCount(3, $adminRoutes);
         $this->assertSame(self::ADMIN_ONLY_URIS, $adminRoutes->map->uri()->sort()->values()->all());
     }

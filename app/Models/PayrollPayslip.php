@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\PayrollPayslipFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -143,6 +144,18 @@ class PayrollPayslip extends Model
     /** @return Collection<int, PayrollPayslip> newest run first */
     public static function listForEmployee(Employee $employee): Collection
     {
+        return self::queryForEmployee($employee)->get();
+    }
+
+    /** @return Collection<int, PayrollPayslip> newest pay date first, posted or paid runs only */
+    public static function listPostedForEmployee(Employee $employee): Collection
+    {
+        return self::queryForEmployee($employee)->whereIn('payroll_runs.status', PayrollRun::POSTED_STATUSES)->get();
+    }
+
+    /** @return Builder<PayrollPayslip> */
+    private static function queryForEmployee(Employee $employee): Builder
+    {
         return self::query()
             ->select('payroll_payslips.*')
             ->join('payroll_run_lines', 'payroll_run_lines.id', '=', 'payroll_payslips.payroll_run_line_id')
@@ -150,7 +163,6 @@ class PayrollPayslip extends Model
             ->where('payroll_run_lines.employee_id', $employee->id)
             ->orderByDesc('payroll_runs.pay_date')
             ->orderByDesc('payroll_runs.id')
-            ->with('line.run.payPeriod')
-            ->get();
+            ->with('line.run.payPeriod');
     }
 }

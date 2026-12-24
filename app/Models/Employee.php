@@ -237,6 +237,12 @@ class Employee extends Model
         return $this->hasMany(OvertimeRequest::class);
     }
 
+    /** @return HasMany<EmployeeChangeRequest, $this> */
+    public function changeRequests(): HasMany
+    {
+        return $this->hasMany(EmployeeChangeRequest::class);
+    }
+
     /** @return HasMany<PayrollRunLine, $this> */
     public function payrollRunLines(): HasMany
     {
@@ -409,6 +415,12 @@ class Employee extends Model
         return $this->employment_status === self::STATUS_SEPARATED;
     }
 
+    // same rule as TimekeepingDecisionAccess::isDepartmentHead
+    public function isDepartmentHead(): bool
+    {
+        return ! $this->isSeparated() && Department::where('head_employee_id', $this->id)->exists();
+    }
+
     public function hasHistory(): bool
     {
         return $this->rateChanges()->exists()
@@ -419,6 +431,7 @@ class Employee extends Model
             || $this->timeLogs()->exists()
             || $this->timeCorrections()->exists()
             || $this->overtimeRequests()->exists()
+            || $this->changeRequests()->exists()
             || $this->leaveRequests()->exists()
             || $this->payrollRunLines()->exists()
             || $this->payrollRunMembers()->exists()

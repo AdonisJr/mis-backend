@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\SearchesPaginatedLists;
 use App\Http\Requests\DecideOvertimeRequestRequest;
 use App\Http\Requests\ListOvertimeRequestsRequest;
+use App\Http\Requests\SelfServiceRequest;
 use App\Http\Requests\StoreOvertimeRequestRequest;
+use App\Http\Requests\StoreOwnOvertimeRequestRequest;
 use App\Http\Resources\OvertimeRequestDetailResource;
 use App\Http\Resources\OvertimeRequestResource;
 use App\Models\Employee;
 use App\Models\OvertimeRequest;
 use App\Models\OvertimeRequestEvent;
+use App\Notifications\RequestDecidedNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +23,7 @@ class OvertimeRequestController extends Controller
 {
     use SearchesPaginatedLists;
 
-    private const LIST_RELATIONS = ['employee.department.head', 'requestedBy', 'decidedBy'];
+    public const LIST_RELATIONS = ['employee.department.head', 'requestedBy', 'decidedBy'];
 
     private const DETAIL_RELATIONS = [...self::LIST_RELATIONS, 'events.user'];
 
@@ -63,6 +66,25 @@ class OvertimeRequestController extends Controller
         return $this->buildDetailResponse($overtimeRequest->load(self::DETAIL_RELATIONS), Response::HTTP_CREATED);
     }
 
+    public function listOwnRequests(SelfServiceRequest $request): JsonResponse
+    {
+        $requestPage = OvertimeRequest::with(self::LIST_RELATIONS)
+            ->where('employee_id', $request->findOwnEmployee()->id)
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->paginate();
+
+        return response()->json([
+            'overtime_requests' => OvertimeRequestResource::collection($requestPage->getCollection()),
+            'meta' => $this->buildPageMeta($requestPage),
+        ]);
+    }
+
+    public function createOwnRequest(StoreOwnOvertimeRequestRequest $request): JsonResponse
+    {
+        return $this->createRequest($request);
+    }
+
     public function approveRequest(DecideOvertimeRequestRequest $request, int $id): JsonResponse
     {
         return $this->decide($request, OvertimeRequest::STATUS_APPROVED);
@@ -102,6 +124,8 @@ class OvertimeRequestController extends Controller
 
             return $this->decideWithinLock($request, $toStatus);
         }, OvertimeRequest::TRANSACTION_ATTEMPTS);
+
+        $decided instanceof JsonResponse || RequestDecidedNotification::notifySubject($decided);
 
         return $decided instanceof JsonResponse ? $decided : $this->buildDetailResponse($decided->load(self::DETAIL_RELATIONS));
     }

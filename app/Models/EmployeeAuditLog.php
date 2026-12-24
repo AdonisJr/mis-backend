@@ -29,6 +29,14 @@ class EmployeeAuditLog extends Model
 
     public const ACTION_GOVERNMENT_REPORT = 'government_report';
 
+    public const ACTION_CHANGE_REQUEST_FILED = 'change_request_filed';
+
+    public const ACTION_CHANGE_REQUEST_APPROVED = 'change_request_approved';
+
+    public const ACTION_CHANGE_REQUEST_REJECTED = 'change_request_rejected';
+
+    public const ACTION_CHANGE_REQUEST_CANCELLED = 'change_request_cancelled';
+
     public const ACTIONS = [
         self::ACTION_VIEW_SENSITIVE,
         self::ACTION_REVEAL,
@@ -41,6 +49,10 @@ class EmployeeAuditLog extends Model
         self::ACTION_PAYSLIP_DOWNLOAD,
         self::ACTION_PAYSLIP_EMAIL,
         self::ACTION_GOVERNMENT_REPORT,
+        self::ACTION_CHANGE_REQUEST_FILED,
+        self::ACTION_CHANGE_REQUEST_APPROVED,
+        self::ACTION_CHANGE_REQUEST_REJECTED,
+        self::ACTION_CHANGE_REQUEST_CANCELLED,
     ];
 
     /**

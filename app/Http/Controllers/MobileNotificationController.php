@@ -13,6 +13,9 @@ class MobileNotificationController extends Controller
 {
     use SearchesPaginatedLists;
 
+    // the web self-service inbox swaps only the resource
+    protected const RESOURCE_CLASS = NotificationResource::class;
+
     private const DEFAULT_PER_PAGE = 15;
 
     protected function getSearchColumns(): array
@@ -30,7 +33,7 @@ class MobileNotificationController extends Controller
             ->paginate(self::DEFAULT_PER_PAGE);
 
         return response()->json([
-            'notifications' => NotificationResource::collection($notificationPage->getCollection()),
+            'notifications' => (static::RESOURCE_CLASS)::collection($notificationPage->getCollection()),
             'unread_count' => $user->unreadNotifications()->count(),
             'meta' => $this->buildPageMeta($notificationPage),
         ]);
@@ -42,7 +45,7 @@ class MobileNotificationController extends Controller
         $notification->markAsRead();
 
         return response()->json([
-            'notification' => NotificationResource::make($notification),
+            'notification' => (static::RESOURCE_CLASS)::make($notification),
             'unread_count' => $request->user()->unreadNotifications()->count(),
         ]);
     }

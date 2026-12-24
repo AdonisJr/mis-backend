@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\PayrollPayslip;
 use App\Models\PayrollRun;
 use App\Models\PayrollRunLine;
+use App\Notifications\PayslipAvailableNotification;
 use App\Support\PayslipGenerator;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -113,14 +114,17 @@ class GeneratePayslipPdfs implements ShouldBeUniqueUntilProcessing, ShouldQueue
     private function generateLine(PayrollRunLine $line): ?array
     {
         try {
-            (new PayslipGenerator($line))->generate();
-
-            return null;
+            $payslip = (new PayslipGenerator($line))->generate();
         } catch (Throwable $exception) {
             $this->markGenerationFailed($line);
 
             return ['line_id' => $line->id, 'reason' => $exception::class];
         }
+
+        // outside the try: a notification error must never mark the generation failed
+        in_array($line->run->status, PayrollRun::POSTED_STATUSES, true) && PayslipAvailableNotification::notifyEmployee($payslip);
+
+        return null;
     }
 
     // a failure before the row existed (for example in the snapshot) still shows on the row as failed

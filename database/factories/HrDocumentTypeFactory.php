@@ -27,6 +27,11 @@ class HrDocumentTypeFactory extends Factory
         ];
     }
 
+    public function employeeVisible(): static
+    {
+        return $this->state(fn (array $attributes) => ['is_employee_visible' => true]);
+    }
+
     public function inactive(): static
     {
         return $this->state(fn (array $attributes) => ['is_active' => false]);

@@ -30,6 +30,7 @@ class StoreHrDocumentTypeRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'is_employee_visible' => ['nullable', 'boolean'],
         ];
     }
 
@@ -51,6 +52,7 @@ class StoreHrDocumentTypeRequest extends FormRequest
         return [
             'name' => $validatedFields['name'],
             'description' => $validatedFields['description'] ?? null,
+            'is_employee_visible' => (bool) ($validatedFields['is_employee_visible'] ?? false),
         ];
     }
 

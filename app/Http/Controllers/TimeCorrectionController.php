@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\SearchesPaginatedLists;
 use App\Http\Requests\DecideTimeCorrectionRequest;
 use App\Http\Requests\ListTimeCorrectionsRequest;
+use App\Http\Requests\SelfServiceRequest;
+use App\Http\Requests\StoreOwnTimeCorrectionRequest;
 use App\Http\Requests\StoreTimeCorrectionRequest;
 use App\Http\Resources\TimeCorrectionDetailResource;
 use App\Http\Resources\TimeCorrectionResource;
 use App\Models\Employee;
 use App\Models\TimeCorrection;
 use App\Models\TimeCorrectionEvent;
+use App\Notifications\RequestDecidedNotification;
 use App\Support\DailyRecordBuilder;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +27,7 @@ class TimeCorrectionController extends Controller
 
     public const NOT_PENDING_MESSAGE = 'Only a pending request can be approved or rejected.';
 
-    private const LIST_RELATIONS = ['employee.department.head', 'requestedBy', 'decidedBy'];
+    public const LIST_RELATIONS = ['employee.department.head', 'requestedBy', 'decidedBy'];
 
     private const DETAIL_RELATIONS = [...self::LIST_RELATIONS, 'events.user'];
 
@@ -67,6 +70,25 @@ class TimeCorrectionController extends Controller
         }
 
         return $this->buildDetailResponse($correction->load(self::DETAIL_RELATIONS), Response::HTTP_CREATED);
+    }
+
+    public function listOwnCorrections(SelfServiceRequest $request): JsonResponse
+    {
+        $correctionPage = TimeCorrection::with(self::LIST_RELATIONS)
+            ->where('employee_id', $request->findOwnEmployee()->id)
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->paginate();
+
+        return response()->json([
+            'time_corrections' => TimeCorrectionResource::collection($correctionPage->getCollection()),
+            'meta' => $this->buildPageMeta($correctionPage),
+        ]);
+    }
+
+    public function createOwnCorrection(StoreOwnTimeCorrectionRequest $request): JsonResponse
+    {
+        return $this->createCorrection($request);
     }
 
     public function approveCorrection(DecideTimeCorrectionRequest $request, int $id): JsonResponse
@@ -112,6 +134,8 @@ class TimeCorrectionController extends Controller
 
             return $this->decideWithinLock($request, $toStatus);
         }, TimeCorrection::TRANSACTION_ATTEMPTS);
+
+        $decided instanceof JsonResponse || RequestDecidedNotification::notifySubject($decided);
 
         return $decided instanceof JsonResponse ? $decided : $this->buildDetailResponse($decided->load(self::DETAIL_RELATIONS));
     }

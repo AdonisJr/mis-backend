@@ -118,10 +118,42 @@ class AccountantAccessTest extends TestCase
         'GET api/mis/reports/bir-1601c',
         'GET api/mis/reports/bir-2316',
         'GET api/mis/reports/alphalist',
+        'PUT api/mis/password',
+        'GET api/mis/me/approvals/leave-requests',
+        'PUT api/mis/me/approvals/leave-requests/{id}/approve',
+        'PUT api/mis/me/approvals/leave-requests/{id}/reject',
+        'GET api/mis/me/approvals/overtime-requests',
+        'PUT api/mis/me/approvals/overtime-requests/{id}/approve',
+        'PUT api/mis/me/approvals/overtime-requests/{id}/reject',
+        'GET api/mis/me/approvals/time-corrections',
+        'PUT api/mis/me/approvals/time-corrections/{id}/approve',
+        'PUT api/mis/me/approvals/time-corrections/{id}/reject',
+        'GET api/mis/me/change-requests',
+        'POST api/mis/me/change-requests',
+        'PUT api/mis/me/change-requests/{id}/cancel',
+        'GET api/mis/me/documents',
+        'GET api/mis/me/documents/{id}/file',
+        'GET api/mis/me/dtr',
+        'GET api/mis/me/leave-balances',
+        'GET api/mis/me/leave-requests',
+        'POST api/mis/me/leave-requests',
+        'GET api/mis/me/leave-requests/day-count',
+        'PUT api/mis/me/leave-requests/{id}/cancel',
+        'GET api/mis/me/leave-types',
+        'GET api/mis/me/notifications',
+        'PUT api/mis/me/notifications/read-all',
+        'PUT api/mis/me/notifications/{notificationId}/read',
+        'GET api/mis/me/overtime-requests',
+        'POST api/mis/me/overtime-requests',
+        'GET api/mis/me/payslips',
+        'GET api/mis/me/payslips/{id}/file',
+        'GET api/mis/me/profile',
+        'GET api/mis/me/time-corrections',
+        'POST api/mis/me/time-corrections',
     ];
 
     // every api/mis route except the session ones and the accountant routes; a new route the accountant can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 339;
+    private const CHECKED_ROUTE_COUNT = 344;
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 

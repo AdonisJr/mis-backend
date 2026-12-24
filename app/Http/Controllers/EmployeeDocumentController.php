@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SelfServiceRequest;
 use App\Http\Requests\StoreEmployeeDocumentRequest;
 use App\Http\Requests\UpdateEmployeeDocumentRequest;
 use App\Http\Resources\EmployeeDocumentResource;
@@ -10,6 +11,7 @@ use App\Models\EmployeeAuditLog;
 use App\Models\EmployeeDocument;
 use App\Support\EmployeeAuditTrail;
 use App\Support\HrFileStore;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -79,9 +81,31 @@ class EmployeeDocumentController extends Controller
         return response()->noContent();
     }
 
+    public function listOwnDocuments(SelfServiceRequest $request): JsonResponse
+    {
+        $documents = $this->buildVisibleDocumentQuery($request)->with(self::RELATIONS)->orderByDesc('created_at')->orderByDesc('id')->get();
+
+        return response()->json(['documents' => EmployeeDocumentResource::collection($documents)]);
+    }
+
+    public function downloadOwnDocument(SelfServiceRequest $request, int $id): Response
+    {
+        return $this->buildAuditedDownload($request, $this->buildVisibleDocumentQuery($request)->findOrFail($id));
+    }
+
     public function downloadDocument(Request $request, int $id): Response
     {
-        $document = EmployeeDocument::findOrFail($id);
+        return $this->buildAuditedDownload($request, EmployeeDocument::findOrFail($id));
+    }
+
+    /** @return HasMany<EmployeeDocument, Employee> the caller's documents of the types HR has made visible to employees */
+    private function buildVisibleDocumentQuery(SelfServiceRequest $request): HasMany
+    {
+        return $request->findOwnEmployee()->documents()->whereHas('documentType', fn ($typeQuery) => $typeQuery->where('is_employee_visible', true));
+    }
+
+    private function buildAuditedDownload(Request $request, EmployeeDocument $document): Response
+    {
         $downloadResponse = (new HrFileStore($document->employee))->buildDownloadResponse($document);
 
         if (! $downloadResponse instanceof JsonResponse) {
