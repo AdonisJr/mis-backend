@@ -50,6 +50,8 @@ class PayItemType extends Model
 
     public const YEAR_END_CODES = [self::CODE_THIRTEENTH_MONTH, self::CODE_THIRTEENTH_TAXABLE, self::CODE_LEAVE_CONVERSION, self::CODE_TAX_REFUND];
 
+    public const REMITTED_LOAN_CODES = [self::CODE_SSS_LOAN, self::CODE_PAGIBIG_LOAN];
+
     public const LOAN_INELIGIBLE_CODES = [self::CODE_BASIC, self::CODE_ABSENCES, self::CODE_TARDINESS];
 
     public const ACCOUNT_TYPES_BY_KIND = [

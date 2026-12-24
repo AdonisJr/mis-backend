@@ -111,10 +111,17 @@ class AccountantAccessTest extends TestCase
         'GET api/mis/dashboard/collections',
         'GET api/mis/dashboard/accounting',
         'GET api/mis/reports/remittance-due',
+        'GET api/mis/reports/sss-contribution-list',
+        'GET api/mis/reports/philhealth-remittance',
+        'GET api/mis/reports/pagibig-contributions',
+        'GET api/mis/reports/loan-remittance',
+        'GET api/mis/reports/bir-1601c',
+        'GET api/mis/reports/bir-2316',
+        'GET api/mis/reports/alphalist',
     ];
 
     // every api/mis route except the session ones and the accountant routes; a new route the accountant can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 337;
+    private const CHECKED_ROUTE_COUNT = 339;
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 

@@ -11,17 +11,43 @@ use Brick\Math\RoundingMode;
 /** SSS, PhilHealth and Pag-IBIG shares of a regular line, taken by the agency's timing and trued up on the last run of the month. */
 class PayrollContributionCalculator
 {
+    public const CODE_SSS_EE = 'SSS_EE';
+
+    public const CODE_SSS_MPF_EE = 'SSS_MPF_EE';
+
+    public const CODE_SSS_ER = 'SSS_ER';
+
+    public const CODE_SSS_MPF_ER = 'SSS_MPF_ER';
+
+    public const CODE_SSS_EC = 'SSS_EC';
+
+    public const CODE_PHILHEALTH_EE = 'PHILHEALTH_EE';
+
+    public const CODE_PHILHEALTH_ER = 'PHILHEALTH_ER';
+
+    public const CODE_PAGIBIG_EE = 'PAGIBIG_EE';
+
+    public const CODE_PAGIBIG_ER = 'PAGIBIG_ER';
+
+    public const SSS_CODES = [self::CODE_SSS_EE, self::CODE_SSS_MPF_EE, self::CODE_SSS_ER, self::CODE_SSS_MPF_ER, self::CODE_SSS_EC];
+
+    public const PHILHEALTH_CODES = [self::CODE_PHILHEALTH_EE, self::CODE_PHILHEALTH_ER];
+
+    public const PAGIBIG_CODES = [self::CODE_PAGIBIG_EE, self::CODE_PAGIBIG_ER];
+
+    public const CONTRIBUTION_CODES = [...self::SSS_CODES, ...self::PHILHEALTH_CODES, ...self::PAGIBIG_CODES];
+
     private const AGENCIES = [
         'sss' => [
             'flag' => 'is_sss_base',
             'version' => 'sss_version_id',
             'label' => 'SSS',
             'shares' => [
-                ['kind' => PayrollRunItem::KIND_EMPLOYEE_SHARE, 'code' => 'SSS_EE', 'key' => 'ee_share', 'name' => 'SSS employee share'],
-                ['kind' => PayrollRunItem::KIND_EMPLOYEE_SHARE, 'code' => 'SSS_MPF_EE', 'key' => 'mpf_ee', 'name' => 'SSS MPF employee share'],
-                ['kind' => PayrollRunItem::KIND_EMPLOYER_SHARE, 'code' => 'SSS_ER', 'key' => 'er_share', 'name' => 'SSS employer share'],
-                ['kind' => PayrollRunItem::KIND_EMPLOYER_SHARE, 'code' => 'SSS_MPF_ER', 'key' => 'mpf_er', 'name' => 'SSS MPF employer share'],
-                ['kind' => PayrollRunItem::KIND_EMPLOYER_SHARE, 'code' => 'SSS_EC', 'key' => 'ec', 'name' => 'SSS EC'],
+                ['kind' => PayrollRunItem::KIND_EMPLOYEE_SHARE, 'code' => self::CODE_SSS_EE, 'key' => 'ee_share', 'name' => 'SSS employee share'],
+                ['kind' => PayrollRunItem::KIND_EMPLOYEE_SHARE, 'code' => self::CODE_SSS_MPF_EE, 'key' => 'mpf_ee', 'name' => 'SSS MPF employee share'],
+                ['kind' => PayrollRunItem::KIND_EMPLOYER_SHARE, 'code' => self::CODE_SSS_ER, 'key' => 'er_share', 'name' => 'SSS employer share'],
+                ['kind' => PayrollRunItem::KIND_EMPLOYER_SHARE, 'code' => self::CODE_SSS_MPF_ER, 'key' => 'mpf_er', 'name' => 'SSS MPF employer share'],
+                ['kind' => PayrollRunItem::KIND_EMPLOYER_SHARE, 'code' => self::CODE_SSS_EC, 'key' => 'ec', 'name' => 'SSS EC'],
             ],
         ],
         'philhealth' => [
@@ -29,8 +55,8 @@ class PayrollContributionCalculator
             'version' => 'philhealth_version_id',
             'label' => 'PhilHealth',
             'shares' => [
-                ['kind' => PayrollRunItem::KIND_EMPLOYEE_SHARE, 'code' => 'PHILHEALTH_EE', 'key' => 'ee_share', 'name' => 'PhilHealth employee share'],
-                ['kind' => PayrollRunItem::KIND_EMPLOYER_SHARE, 'code' => 'PHILHEALTH_ER', 'key' => 'er_share', 'name' => 'PhilHealth employer share'],
+                ['kind' => PayrollRunItem::KIND_EMPLOYEE_SHARE, 'code' => self::CODE_PHILHEALTH_EE, 'key' => 'ee_share', 'name' => 'PhilHealth employee share'],
+                ['kind' => PayrollRunItem::KIND_EMPLOYER_SHARE, 'code' => self::CODE_PHILHEALTH_ER, 'key' => 'er_share', 'name' => 'PhilHealth employer share'],
             ],
         ],
         'pagibig' => [
@@ -38,8 +64,8 @@ class PayrollContributionCalculator
             'version' => 'pagibig_version_id',
             'label' => 'Pag-IBIG',
             'shares' => [
-                ['kind' => PayrollRunItem::KIND_EMPLOYEE_SHARE, 'code' => 'PAGIBIG_EE', 'key' => 'ee_share', 'name' => 'Pag-IBIG employee share'],
-                ['kind' => PayrollRunItem::KIND_EMPLOYER_SHARE, 'code' => 'PAGIBIG_ER', 'key' => 'er_share', 'name' => 'Pag-IBIG employer share'],
+                ['kind' => PayrollRunItem::KIND_EMPLOYEE_SHARE, 'code' => self::CODE_PAGIBIG_EE, 'key' => 'ee_share', 'name' => 'Pag-IBIG employee share'],
+                ['kind' => PayrollRunItem::KIND_EMPLOYER_SHARE, 'code' => self::CODE_PAGIBIG_ER, 'key' => 'er_share', 'name' => 'Pag-IBIG employer share'],
             ],
         ],
     ];

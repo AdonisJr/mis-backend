@@ -122,8 +122,6 @@ class RemittanceDueBuilder
      */
     private function filterRuns(Builder $runQuery): Builder
     {
-        return $runQuery
-            ->whereIn('payroll_runs.status', PayrollRun::POSTED_STATUSES)
-            ->whereDate('payroll_runs.month_start', sprintf(self::MONTH_START_FORMAT, $this->year, $this->month));
+        return $runQuery->postedInMonth(sprintf(self::MONTH_START_FORMAT, $this->year, $this->month));
     }
 }

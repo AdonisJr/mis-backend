@@ -129,6 +129,20 @@ class Employee extends Model
         return ['id' => $this->id, 'employee_no' => $this->employee_no, 'last_name' => $this->last_name, 'first_name' => $this->first_name, 'department' => $this->department?->name];
     }
 
+    /** @return array{id: int, employee_no: string, last_name: string, first_name: string, middle_name: string|null, suffix: string|null, birth_date: string|null} */
+    public function describeForFiling(): array
+    {
+        return [
+            'id' => $this->id,
+            'employee_no' => $this->employee_no,
+            'last_name' => $this->last_name,
+            'first_name' => $this->first_name,
+            'middle_name' => $this->middle_name,
+            'suffix' => $this->suffix,
+            'birth_date' => $this->birth_date?->toDateString(),
+        ];
+    }
+
     public function findPayslipEmail(): ?string
     {
         return $this->personal_email ?? $this->user?->email;

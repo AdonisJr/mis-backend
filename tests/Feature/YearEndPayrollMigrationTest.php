@@ -39,7 +39,8 @@ class YearEndPayrollMigrationTest extends TestCase
 
     public function test_the_seven_migrations_roll_back_and_run_again(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 7]);
+        // the mis-58 employer profiles migration is the latest one, so it rolls back first
+        Artisan::call('migrate:rollback', ['--step' => 8]);
 
         $this->assertFalse(Schema::hasTable('tax_annualizations'));
         $this->assertFalse(Schema::hasTable('previous_employer_incomes'));

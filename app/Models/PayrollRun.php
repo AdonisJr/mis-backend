@@ -204,6 +204,13 @@ class PayrollRun extends Model
         ];
     }
 
+    // the posted runs of one month: the rule of Remittance due and of every government report
+    /** @param Builder<PayrollRun> $query */
+    public function scopePostedInMonth(Builder $query, string $monthStart): void
+    {
+        $query->whereIn('payroll_runs.status', self::POSTED_STATUSES)->whereDate('payroll_runs.month_start', $monthStart);
+    }
+
     /** @param Builder<PayrollRun> $query */
     public function scopeLocking(Builder $query): void
     {
