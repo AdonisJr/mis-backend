@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Employee extends Model
 {
@@ -271,6 +272,12 @@ class Employee extends Model
     public function leaveRequests(): HasMany
     {
         return $this->hasMany(LeaveRequest::class);
+    }
+
+    /** @return HasOne<EmployeeOnboardingChecklist, $this> */
+    public function onboardingChecklist(): HasOne
+    {
+        return $this->hasOne(EmployeeOnboardingChecklist::class);
     }
 
     /** @param Builder<Employee> $query */

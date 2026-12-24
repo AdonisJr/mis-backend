@@ -17,4 +17,16 @@ return [
 
     'directory' => 'hr',
 
+    /*
+    |--------------------------------------------------------------------------
+    | Applicant Retention
+    |--------------------------------------------------------------------------
+    |
+    | Rejected and withdrawn applicants are anonymized this many months after
+    | their last stage change.
+    |
+    */
+
+    'applicant_retention_months' => (int) env('HR_APPLICANT_RETENTION_MONTHS', 12),
+
 ];

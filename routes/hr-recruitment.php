@@ -1,0 +1,41 @@
+<?php
+
+use App\Http\Controllers\ApplicantController;
+use App\Http\Controllers\ApplicationController;
+use App\Http\Controllers\ApplicationHireController;
+use App\Http\Controllers\InterviewController;
+use App\Http\Controllers\JobOpeningController;
+use App\Http\Controllers\OnboardingChecklistController;
+use App\Http\Controllers\OnboardingTemplateController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/job-openings', [JobOpeningController::class, 'listOpenings']);
+Route::post('/job-openings', [JobOpeningController::class, 'createOpening']);
+Route::get('/job-openings/{id}', [JobOpeningController::class, 'showOpening'])->whereNumber('id');
+Route::put('/job-openings/{id}', [JobOpeningController::class, 'updateOpening'])->whereNumber('id');
+Route::put('/job-openings/{id}/status', [JobOpeningController::class, 'changeStatus'])->whereNumber('id');
+Route::delete('/job-openings/{id}', [JobOpeningController::class, 'deleteOpening'])->whereNumber('id');
+Route::get('/job-openings/{id}/applications', [ApplicationController::class, 'listOpeningApplications'])->whereNumber('id');
+Route::get('/applicants', [ApplicantController::class, 'listApplicants']);
+Route::post('/applicants', [ApplicantController::class, 'createApplicant']);
+Route::get('/applicants/{id}', [ApplicantController::class, 'showApplicant'])->whereNumber('id');
+Route::post('/applicants/{id}', [ApplicantController::class, 'updateApplicant'])->whereNumber('id');
+Route::delete('/applicants/{id}', [ApplicantController::class, 'deleteApplicant'])->whereNumber('id');
+Route::get('/applicants/{id}/resume', [ApplicantController::class, 'downloadResume'])->whereNumber('id');
+Route::get('/applicants/{id}/applications', [ApplicationController::class, 'listApplicantApplications'])->whereNumber('id');
+Route::post('/applicants/{id}/applications', [ApplicationController::class, 'createApplication'])->whereNumber('id');
+Route::put('/applications/{id}/stage', [ApplicationController::class, 'moveStage'])->whereNumber('id');
+Route::post('/applications/{id}/hire', [ApplicationHireController::class, 'hireApplication'])->whereNumber('id');
+Route::get('/applications/{id}/interviews', [InterviewController::class, 'listInterviews'])->whereNumber('id');
+Route::post('/applications/{id}/interviews', [InterviewController::class, 'createInterview'])->whereNumber('id');
+Route::put('/interviews/{id}', [InterviewController::class, 'updateInterview'])->whereNumber('id');
+Route::delete('/interviews/{id}', [InterviewController::class, 'deleteInterview'])->whereNumber('id');
+Route::get('/onboarding-templates', [OnboardingTemplateController::class, 'listTemplates']);
+Route::post('/onboarding-templates', [OnboardingTemplateController::class, 'createTemplate']);
+Route::put('/onboarding-templates/{id}', [OnboardingTemplateController::class, 'updateTemplate'])->whereNumber('id');
+Route::put('/onboarding-templates/{id}/default', [OnboardingTemplateController::class, 'setDefaultTemplate'])->whereNumber('id');
+Route::delete('/onboarding-templates/{id}', [OnboardingTemplateController::class, 'deleteTemplate'])->whereNumber('id');
+Route::get('/onboarding-checklists', [OnboardingChecklistController::class, 'listChecklists']);
+Route::get('/employees/{id}/onboarding-checklist', [OnboardingChecklistController::class, 'showEmployeeChecklist'])->whereNumber('id');
+Route::post('/employees/{id}/onboarding-checklist', [OnboardingChecklistController::class, 'createEmployeeChecklist'])->whereNumber('id');
+Route::put('/onboarding-checklist-items/{id}', [OnboardingChecklistController::class, 'updateItem'])->whereNumber('id');

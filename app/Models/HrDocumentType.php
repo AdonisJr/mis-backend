@@ -15,6 +15,8 @@ class HrDocumentType extends Model
 
     public const USED_FLAG_ATTRIBUTE = 'documents_exists';
 
+    public const RESUME_NAME = 'Resume';
+
     /**
      * The attributes that are mass assignable.
      *
