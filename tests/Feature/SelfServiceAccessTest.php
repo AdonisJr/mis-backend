@@ -27,7 +27,7 @@ class SelfServiceAccessTest extends TestCase
 
     private const ME_ROUTE_COUNT = 42;
 
-    private const SWEEP_ROUTE_COUNT = 483;
+    private const SWEEP_ROUTE_COUNT = 503;
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 

@@ -48,7 +48,7 @@ class PayItemTypeMigrationTest extends TestCase
 
     public function test_the_seeded_catalog_equals_the_planned_table(): void
     {
-        $storedTypes = PayItemType::with('account')->whereNotIn('code', PayItemType::YEAR_END_CODES)->get()->keyBy('code');
+        $storedTypes = PayItemType::with('account')->whereNotIn('code', [...PayItemType::YEAR_END_CODES, PayItemType::CODE_BENEFIT_PREMIUM])->get()->keyBy('code');
 
         $this->assertCount(count(self::EXPECTED_TYPES), $storedTypes);
 
@@ -61,7 +61,7 @@ class PayItemTypeMigrationTest extends TestCase
 
     public function test_exactly_the_five_system_codes_are_system_and_the_accounts_are_seeded(): void
     {
-        $systemCodes = PayItemType::whereNotIn('code', PayItemType::YEAR_END_CODES)->where('is_system', true)->orderBy('code')->pluck('code')->all();
+        $systemCodes = PayItemType::whereNotIn('code', [...PayItemType::YEAR_END_CODES, PayItemType::CODE_BENEFIT_PREMIUM])->where('is_system', true)->orderBy('code')->pluck('code')->all();
 
         $this->assertSame(['ABSENCES', 'BASIC', 'PAGIBIG_LOAN', 'SSS_LOAN', 'TARDINESS'], $systemCodes);
         $this->assertSame(['asset', 'current_asset'], [Account::where('code', '1120')->value('type'), Account::where('code', '1120')->value('subtype')]);
@@ -72,7 +72,7 @@ class PayItemTypeMigrationTest extends TestCase
 
         $this->assertSame(1, Account::where('code', '1120')->count());
         $this->assertSame(1, Account::where('code', '2120')->count());
-        $this->assertSame(count(self::EXPECTED_TYPES), PayItemType::whereNotIn('code', PayItemType::YEAR_END_CODES)->count());
+        $this->assertSame(count(self::EXPECTED_TYPES), PayItemType::whereNotIn('code', [...PayItemType::YEAR_END_CODES, PayItemType::CODE_BENEFIT_PREMIUM])->count());
     }
 
     public function test_down_of_the_types_seed_keeps_an_edited_row_and_a_row_used_by_a_loan(): void
@@ -82,7 +82,7 @@ class PayItemTypeMigrationTest extends TestCase
 
         $this->typeSeed->down();
 
-        $this->assertSame(['CASH_ADVANCE', 'OVERTIME'], PayItemType::whereNotIn('code', PayItemType::YEAR_END_CODES)->orderBy('code')->pluck('code')->all());
+        $this->assertSame(['CASH_ADVANCE', 'OVERTIME'], PayItemType::whereNotIn('code', [...PayItemType::YEAR_END_CODES, PayItemType::CODE_BENEFIT_PREMIUM])->orderBy('code')->pluck('code')->all());
     }
 
     public function test_down_of_the_accounts_seed_keeps_an_account_a_type_references(): void

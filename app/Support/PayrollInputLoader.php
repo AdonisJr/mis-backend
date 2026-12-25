@@ -100,6 +100,7 @@ class PayrollInputLoader
             yearLines: $yearEnd['yearLines']->get($employee->id, collect()),
             previousIncome: $yearEnd['previousIncomes']->get($employee->id),
             convertibleBalances: $yearEnd['convertibleBalances']->get($employee->id, collect()),
+            benefitPremiums: $isRegular ? $this->findBenefitPremiums($employee) : [],
         )]);
     }
 
@@ -364,6 +365,14 @@ class PayrollInputLoader
     private function findLoanAmortizations(Employee $employee): array
     {
         return $this->attachTypes((new PayrollInputFinder($employee, $this->context->period))->findLoanAmortizations());
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function findBenefitPremiums(Employee $employee): array
+    {
+        $premiums = (new PayrollInputFinder($employee, $this->context->period))->findBenefitPremiums();
+
+        return array_map(fn (array $premium) => [...$premium, 'pay_item_type' => $this->context->findType(PayItemType::CODE_BENEFIT_PREMIUM)], $premiums);
     }
 
     /**

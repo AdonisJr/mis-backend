@@ -60,10 +60,10 @@ class PayItemTypeCrudTest extends TestCase
 
         $this->assertSame(self::PAY_ITEM_TYPE_KEYS, array_keys($listResponse->json('pay_item_types.0')));
         $this->assertSame(['id', 'code', 'name', 'type'], array_keys($listResponse->json('pay_item_types.0.account')));
-        $this->assertCount(19, $listResponse->json('pay_item_types'));
+        $this->assertCount(20, $listResponse->json('pay_item_types'));
         $this->assertSame(['earning', 'deduction'], array_values(array_unique(array_column($listResponse->json('pay_item_types'), 'kind'))));
         $this->assertSame('Adjustment', $listResponse->json('pay_item_types.0.name'));
-        $this->withToken($this->hrToken)->getJson(self::PAY_ITEM_TYPES_URL.'?kind=deduction')->assertJsonCount(6, 'pay_item_types');
+        $this->withToken($this->hrToken)->getJson(self::PAY_ITEM_TYPES_URL.'?kind=deduction')->assertJsonCount(7, 'pay_item_types');
         $this->withToken($this->hrToken)->getJson(self::PAY_ITEM_TYPES_URL.'?search=rice')->assertJsonCount(1, 'pay_item_types')->assertJsonPath('pay_item_types.0.code', 'RICE');
         $this->withToken($this->hrToken)->getJson(self::PAY_ITEM_TYPES_URL.'?kind=bogus')->assertUnprocessable()->assertJsonValidationErrors('kind');
     }
@@ -120,7 +120,7 @@ class PayItemTypeCrudTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonPath('errors.account_id.0', StorePayItemTypeRequest::ACCOUNT_INACTIVE_MESSAGE);
 
-        $this->assertSame(19, PayItemType::count());
+        $this->assertSame(20, PayItemType::count());
     }
 
     public function test_create_rejects_invalid_fields(): void
@@ -141,7 +141,7 @@ class PayItemTypeCrudTest extends TestCase
 
         foreach ($invalidCases as $caseName => [$overrides, $errorKey]) {
             $this->withToken($this->hrToken)->postJson(self::PAY_ITEM_TYPES_URL, $this->buildTypePayload($overrides))->assertUnprocessable()->assertJsonValidationErrors($errorKey);
-            $this->assertSame(19, PayItemType::count(), $caseName);
+            $this->assertSame(20, PayItemType::count(), $caseName);
         }
     }
 
@@ -216,7 +216,7 @@ class PayItemTypeCrudTest extends TestCase
             ->assertUnprocessable()
             ->assertExactJson(['message' => PayItemTypeController::SYSTEM_DELETE_MESSAGE]);
 
-        $this->assertSame(19, PayItemType::count());
+        $this->assertSame(20, PayItemType::count());
     }
 
     public function test_a_used_type_cannot_be_deleted_but_an_unused_one_can(): void

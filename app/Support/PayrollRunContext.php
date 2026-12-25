@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\BenefitEnrollment;
 use App\Models\ContributionTiming;
 use App\Models\PayItemType;
 use App\Models\PayPeriod;
@@ -75,7 +76,7 @@ class PayrollRunContext
         $this->pagibig = PagIbigCalculator::forPayDate($this->payDate);
         $this->withholding = WithholdingTaxCalculator::forPayDate($this->payDate);
         $this->timings = ContributionTiming::pluck('timing', 'contribution')->all();
-        $this->typesByCode = PayItemType::whereIn('code', [...self::REQUIRED_TYPE_CODES, ...PayItemType::YEAR_END_CODES])->get()->keyBy('code');
+        $this->typesByCode = PayItemType::whereIn('code', [...self::REQUIRED_TYPE_CODES, ...PayItemType::YEAR_END_CODES, PayItemType::CODE_BENEFIT_PREMIUM])->get()->keyBy('code');
         $this->ceiling = $this->isCeilingNeeded() ? TaxExemptionCeiling::findInForce(TaxExemptionCeiling::KEY_THIRTEENTH_MONTH_AND_OTHER_BENEFITS, CarbonImmutable::create($run->findPurposeYear(), 12, 31)) : null;
         $this->factor = (int) config('payroll.factor');
     }
@@ -127,7 +128,7 @@ class PayrollRunContext
     private function listRequiredTypeCodes(): array
     {
         if ($this->run->isRegular()) {
-            return self::REQUIRED_TYPE_CODES;
+            return [...self::REQUIRED_TYPE_CODES, ...$this->listBenefitTypeCodes()];
         }
 
         return match ($this->run->purpose) {
@@ -136,6 +137,13 @@ class PayrollRunContext
             PayrollRun::PURPOSE_FINAL_PAY => [...self::REQUIRED_TYPE_CODES, ...PayItemType::YEAR_END_CODES],
             default => [],
         };
+    }
+
+    // the premium type is needed only while something can be charged
+    /** @return list<string> */
+    private function listBenefitTypeCodes(): array
+    {
+        return BenefitEnrollment::query()->exists() ? [PayItemType::CODE_BENEFIT_PREMIUM] : [];
     }
 
     /** @return list<string> */

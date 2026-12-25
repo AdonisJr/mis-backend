@@ -10,6 +10,8 @@ use Brick\Math\BigDecimal;
 /** Turns one employee's loaded inputs into a line draft; it runs no query and no write. */
 class PayrollLineCalculator
 {
+    public const BENEFIT_EMPLOYER_NAME = 'Benefit premium (employer)';
+
     public function __construct(private readonly PayrollRunContext $context) {}
 
     public function calculate(PayrollEmployeeInputs $inputs): PayrollLineDraft
@@ -39,6 +41,7 @@ class PayrollLineCalculator
 
         if ($this->context->run->isRegular()) {
             (new PayrollContributionCalculator($inputs, $this->context))->apply($draft);
+            $this->addBenefitEmployerCosts($inputs, $draft);
         }
 
         (new PayrollTaxCalculator($inputs, $this->context))->apply($draft);
@@ -78,6 +81,26 @@ class PayrollLineCalculator
                 'source' => PayrollRunItem::SOURCE_RECURRING,
                 'amount' => $recurring['amount'],
                 'employee_recurring_item_id' => $recurring['recurring_item_id'],
+            ]);
+        }
+    }
+
+    // benefit_enrollment_id stays out of the draft's item defaults, so lines without benefits keep their fingerprints and computed runs still approve
+    private function addBenefitEmployerCosts(PayrollEmployeeInputs $inputs, PayrollLineDraft $draft): void
+    {
+        foreach ($inputs->benefitPremiums as $premium) {
+            if (! BigDecimal::of($premium['employer_amount'])->isPositive()) {
+                continue;
+            }
+
+            $draft->addItem([
+                ...PayrollRunContext::describeItemType($premium['pay_item_type']),
+                'kind' => PayrollRunItem::KIND_EMPLOYER_COST,
+                'source' => PayrollRunItem::SOURCE_BENEFIT,
+                'name' => self::BENEFIT_EMPLOYER_NAME,
+                'amount' => $premium['employer_amount'],
+                'remarks' => $premium['label'],
+                'benefit_enrollment_id' => $premium['benefit_enrollment_id'],
             ]);
         }
     }

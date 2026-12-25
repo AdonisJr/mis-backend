@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\BenefitEnrollment;
 use App\Models\Employee;
 use App\Models\EmployeeLoan;
 use App\Models\EmployeeRecurringItem;
@@ -15,7 +16,8 @@ use Brick\Math\BigDecimal;
  *
  * findRecurringItems(): list<{recurring_item_id, pay_item_type_id, kind, code, amount}>
  * findLoanAmortizations(): list<{employee_loan_id, pay_item_type_id, code, amount, balance}>
- * Amounts are 2-decimal strings; both lists are ordered by id.
+ * findBenefitPremiums(): list<{benefit_enrollment_id, label, employee_amount, employer_amount}>
+ * Amounts are 2-decimal strings; every list is ordered by id.
  */
 class PayrollInputFinder
 {
@@ -62,6 +64,43 @@ class PayrollInputFinder
             ->filter(fn (array $amortization) => BigDecimal::of($amortization['amount'])->isPositive())
             ->values()
             ->all();
+    }
+
+    // the dates alone decide: an enrollment that touches the period is charged in full, at the rate in force on the period end
+    /** @return list<array{benefit_enrollment_id: int, label: string, employee_amount: string, employer_amount: string}> */
+    public function findBenefitPremiums(): array
+    {
+        $enrollments = $this->employee->benefitEnrollments()
+            ->with(['plan.rates', 'dependents'])
+            ->startedBy($this->period->end_date->toDateString())
+            ->notEndedBefore($this->period->start_date->toDateString())
+            ->orderBy('id')
+            ->get();
+        $share = new PayPeriodShare($this->period);
+
+        return $enrollments->map(fn (BenefitEnrollment $enrollment) => $this->describeBenefitPremium($enrollment, $share))
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    /** @return array{benefit_enrollment_id: int, label: string, employee_amount: string, employer_amount: string}|null null when the plan has no rate yet */
+    private function describeBenefitPremium(BenefitEnrollment $enrollment, PayPeriodShare $share): ?array
+    {
+        $rate = $enrollment->plan->findRateOn($this->period->end_date);
+
+        if ($rate === null) {
+            return null;
+        }
+
+        $monthly = (new BenefitPremiumCalculator($rate))->calculate($enrollment->dependents->count());
+
+        return [
+            'benefit_enrollment_id' => $enrollment->id,
+            'label' => $enrollment->plan->formatLabel(),
+            'employee_amount' => AssessmentCalculator::formatMoney($share->splitMonthlyAmount(BigDecimal::of($monthly['employee_share']))),
+            'employer_amount' => AssessmentCalculator::formatMoney($share->splitMonthlyAmount(BigDecimal::of($monthly['employer_share']))),
+        ];
     }
 
     /** @return array{employee_loan_id: int, pay_item_type_id: int, code: string, amount: string, balance: string} */

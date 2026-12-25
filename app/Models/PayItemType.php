@@ -46,13 +46,15 @@ class PayItemType extends Model
 
     public const CODE_TAX_REFUND = 'TAX_REFUND';
 
+    public const CODE_BENEFIT_PREMIUM = 'BENEFIT_PREMIUM';
+
     public const THIRTEENTH_MONTH_CODES = [self::CODE_THIRTEENTH_MONTH, self::CODE_THIRTEENTH_TAXABLE];
 
     public const YEAR_END_CODES = [self::CODE_THIRTEENTH_MONTH, self::CODE_THIRTEENTH_TAXABLE, self::CODE_LEAVE_CONVERSION, self::CODE_TAX_REFUND];
 
     public const REMITTED_LOAN_CODES = [self::CODE_SSS_LOAN, self::CODE_PAGIBIG_LOAN];
 
-    public const LOAN_INELIGIBLE_CODES = [self::CODE_BASIC, self::CODE_ABSENCES, self::CODE_TARDINESS];
+    public const LOAN_INELIGIBLE_CODES = [self::CODE_BASIC, self::CODE_ABSENCES, self::CODE_TARDINESS, self::CODE_BENEFIT_PREMIUM];
 
     public const ACCOUNT_TYPES_BY_KIND = [
         self::KIND_EARNING => [Account::TYPE_EXPENSE],

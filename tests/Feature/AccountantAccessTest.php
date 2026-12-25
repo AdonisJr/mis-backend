@@ -164,7 +164,7 @@ class AccountantAccessTest extends TestCase
     ];
 
     // every api/mis route except the session ones and the accountant routes; a new route the accountant can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 401;
+    private const CHECKED_ROUTE_COUNT = 421;
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 

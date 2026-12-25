@@ -44,6 +44,7 @@ class PayrollEmployeeInputs
      * @param  list<array<string, mixed>>  $loanAmortizations  PayrollInputFinder::findLoanAmortizations(), or a final pay run's loan clearances
      * @param  Collection<int, PayrollRunLine>  $yearLines  the employee's locked lines paid in the run's year, with items; empty for a run with no purpose
      * @param  Collection<int, LeaveBalance>  $convertibleBalances  the final pay run's cash-convertible balances that still have days
+     * @param  list<array<string, mixed>>  $benefitPremiums  PayrollInputFinder::findBenefitPremiums() with the pay item type; empty for an off-cycle run
      */
     public function __construct(
         public readonly Employee $employee,
@@ -65,6 +66,7 @@ class PayrollEmployeeInputs
         public readonly Collection $yearLines,
         public readonly ?PreviousEmployerIncome $previousIncome,
         public readonly Collection $convertibleBalances,
+        public readonly array $benefitPremiums,
     ) {}
 
     // the rate in force on the separation date, the one a leave conversion pays at

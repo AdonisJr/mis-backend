@@ -20,7 +20,7 @@ class PayrollDeductionCollector
 
     public function __construct(private readonly PayrollEmployeeInputs $inputs, private readonly PayrollRunContext $context) {}
 
-    // claim order: earlier deferrals, recurring deductions, adjustment deductions, then loans
+    // claim order: earlier deferrals, recurring deductions, benefit premiums, adjustment deductions, then loans
     public function addClaims(PayrollLineDraft $draft): void
     {
         $run = $this->context->run;
@@ -31,6 +31,7 @@ class PayrollDeductionCollector
 
         if ($run->isRegular()) {
             $this->addRecurringClaims($draft);
+            $this->addBenefitClaims($draft);
         }
 
         $this->addAdjustmentClaims($draft);
@@ -99,6 +100,24 @@ class PayrollDeductionCollector
                 'source' => PayrollRunItem::SOURCE_RECURRING,
                 'amount' => $recurring['amount'],
                 'employee_recurring_item_id' => $recurring['recurring_item_id'],
+            ]);
+        }
+    }
+
+    private function addBenefitClaims(PayrollLineDraft $draft): void
+    {
+        foreach ($this->inputs->benefitPremiums as $premium) {
+            if (! BigDecimal::of($premium['employee_amount'])->isPositive()) {
+                continue;
+            }
+
+            $draft->addItem([
+                ...PayrollRunContext::describeItemType($premium['pay_item_type']),
+                'kind' => PayrollRunItem::KIND_DEDUCTION,
+                'source' => PayrollRunItem::SOURCE_BENEFIT,
+                'amount' => $premium['employee_amount'],
+                'remarks' => $premium['label'],
+                'benefit_enrollment_id' => $premium['benefit_enrollment_id'],
             ]);
         }
     }

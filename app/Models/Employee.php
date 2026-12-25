@@ -286,6 +286,18 @@ class Employee extends Model
         return $this->hasMany(PerformanceReview::class);
     }
 
+    /** @return HasMany<EmployeeDependent, $this> */
+    public function dependents(): HasMany
+    {
+        return $this->hasMany(EmployeeDependent::class)->orderBy('last_name')->orderBy('first_name')->orderBy('id');
+    }
+
+    /** @return HasMany<BenefitEnrollment, $this> */
+    public function benefitEnrollments(): HasMany
+    {
+        return $this->hasMany(BenefitEnrollment::class);
+    }
+
     /** @param Builder<Employee> $query */
     public function scopeActive(Builder $query): void
     {
@@ -449,6 +461,7 @@ class Employee extends Model
             || $this->payrollRunLines()->exists()
             || $this->payrollRunMembers()->exists()
             || $this->payrollRunAdjustments()->exists()
+            || $this->benefitEnrollments()->exists()
             || $this->performanceReviews()->where('status', '!=', PerformanceReview::STATUS_NOT_STARTED)->exists()
             || $this->hasNonZeroLeaveEntry();
     }
