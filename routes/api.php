@@ -468,20 +468,15 @@ Route::prefix('mis')->group(function () {
         Route::get('/pay-periods/{id}/timekeeping-summary', [TimekeepingSummaryController::class, 'showSummary'])->whereNumber('id');
     });
 
-    // the leave routes have their own file so this one stays within the file-size limit
-    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(base_path('routes/hr-leave.php'));
-
-    // the payroll run routes; the approve route adds the admin-only role inside the file
-    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(base_path('routes/hr-payroll.php'));
-
-    // the year-end payroll routes (13th month, annualization, final pay, certificate of employment, exemption ceilings)
-    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(base_path('routes/hr-year-end.php'));
+    // each HR route file keeps this one within the file-size limit: leave; payroll (the approve route adds admin-only inside); year-end payroll; HR login creation and change-request review; recruitment and onboarding
+    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(function () {
+        foreach (['hr-leave', 'hr-payroll', 'hr-year-end', 'hr-self-service', 'hr-recruitment'] as $routeFile) {
+            require base_path('routes/'.$routeFile.'.php');
+        }
+    });
 
     // self-service routes for every staff role; the employee comes from the token, never from input
     Route::prefix('me')->middleware(['auth:sanctum', 'role:'.implode(',', Role::EMPLOYEE_ROLES), 'password.changed'])->group(base_path('routes/me.php'));
-
-    // HR login creation and change-request review
-    Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(base_path('routes/hr-self-service.php'));
 
     Route::middleware(['auth:sanctum', 'role:'.Role::ADMIN, 'password.changed'])->group(function () {
         Route::put('/disbursement-vouchers/{id}/approve', [DisbursementVoucherController::class, 'approveVoucher'])->whereNumber('id');

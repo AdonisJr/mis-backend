@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Applicant;
 use App\Models\Employee;
 use App\Models\EmployeeDocument;
 use App\Models\EmploymentContract;
@@ -9,6 +10,7 @@ use App\Models\PayrollPayslip;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -19,17 +21,21 @@ class HrFileStore
 
     public const FILE_SAVE_FAILED_MESSAGE = 'The file could not be saved. Try again.';
 
+    private const APPLICANT_DIRECTORY = 'applicants';
+
+    private const COPY_NAME_LENGTH = 40;
+
     private const FILE_NAME_MAX_LENGTH = 255;
 
     private const DISPOSITION_HEADER = 'Content-Disposition';
 
     private const CONTROL_CHARACTERS = '/[\x00-\x1F\x7F]/';
 
-    public function __construct(private readonly Employee $employee) {}
+    public function __construct(private readonly Employee|Applicant $owner) {}
 
     public function storeFile(UploadedFile $uploadedFile): string
     {
-        $storedPath = $uploadedFile->store(config('hr.directory').'/'.$this->employee->id, config('hr.disk'));
+        $storedPath = $uploadedFile->store($this->buildOwnerDirectory(), config('hr.disk'));
 
         // the local disk does not throw: a failed write comes back as false
         if (! is_string($storedPath) || $storedPath === '') {
@@ -52,6 +58,28 @@ class HrFileStore
         ];
     }
 
+    /**
+     * Copies the applicant resume into this employee's folder; the applicant keeps its own file.
+     *
+     * @return array{file_path: string, file_name: string, file_mime: string, file_size: int}
+     */
+    public function copyApplicantFile(Applicant $applicant): array
+    {
+        $copiedPath = $this->buildOwnerDirectory().'/'.Str::random(self::COPY_NAME_LENGTH).'.'.pathinfo($applicant->file_path, PATHINFO_EXTENSION);
+
+        // the local disk does not throw: a failed copy comes back as false
+        if (! Storage::disk(config('hr.disk'))->copy($applicant->file_path, $copiedPath)) {
+            throw ValidationException::withMessages(['file' => self::FILE_SAVE_FAILED_MESSAGE]);
+        }
+
+        return [
+            'file_path' => $copiedPath,
+            'file_name' => $applicant->file_name,
+            'file_mime' => $applicant->file_mime,
+            'file_size' => $applicant->file_size,
+        ];
+    }
+
     public function deleteFile(?string $path): void
     {
         if ($path === null) {
@@ -61,7 +89,7 @@ class HrFileStore
         Storage::disk(config('hr.disk'))->delete($path);
     }
 
-    public function buildDownloadResponse(EmployeeDocument|EmploymentContract|PayrollPayslip $fileRecord): Response|JsonResponse
+    public function buildDownloadResponse(EmployeeDocument|EmploymentContract|PayrollPayslip|Applicant $fileRecord): Response|JsonResponse
     {
         $fileDisk = Storage::disk(config('hr.disk'));
 
@@ -73,6 +101,15 @@ class HrFileStore
             'Content-Type' => $fileRecord->file_mime,
             self::DISPOSITION_HEADER => $this->buildDispositionHeader($fileRecord->file_name),
         ]);
+    }
+
+    private function buildOwnerDirectory(): string
+    {
+        if ($this->owner instanceof Applicant) {
+            return config('hr.directory').'/'.self::APPLICANT_DIRECTORY.'/'.$this->owner->id;
+        }
+
+        return config('hr.directory').'/'.$this->owner->id;
     }
 
     private function buildDispositionHeader(string $fileName): string
