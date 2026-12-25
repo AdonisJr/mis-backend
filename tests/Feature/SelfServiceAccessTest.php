@@ -25,9 +25,9 @@ class SelfServiceAccessTest extends TestCase
         'GET api/mis/school-years/{id}/terms', 'GET api/mis/terms/get-active', 'GET api/mis/grade-levels',
     ];
 
-    private const ME_ROUTE_COUNT = 31;
+    private const ME_ROUTE_COUNT = 42;
 
-    private const SWEEP_ROUTE_COUNT = 456;
+    private const SWEEP_ROUTE_COUNT = 483;
 
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -149,7 +149,7 @@ class SelfServiceAccessTest extends TestCase
             $this->withToken($unlinkedToken)->json($route->methods()[0], $this->buildUrl($route))->assertForbidden()->assertExactJson(self::NO_EMPLOYEE_BODY);
         }
 
-        $this->assertCount(22, $recordRoutes);
+        $this->assertCount(33, $recordRoutes);
         $this->app['auth']->forgetGuards();
         $this->withToken($unlinkedToken)->getJson(self::ME_URL.'/notifications')->assertOk();
         $this->app['auth']->forgetGuards();

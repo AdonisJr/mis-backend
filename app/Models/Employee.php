@@ -280,6 +280,12 @@ class Employee extends Model
         return $this->hasOne(EmployeeOnboardingChecklist::class);
     }
 
+    /** @return HasMany<PerformanceReview, $this> */
+    public function performanceReviews(): HasMany
+    {
+        return $this->hasMany(PerformanceReview::class);
+    }
+
     /** @param Builder<Employee> $query */
     public function scopeActive(Builder $query): void
     {
@@ -443,6 +449,7 @@ class Employee extends Model
             || $this->payrollRunLines()->exists()
             || $this->payrollRunMembers()->exists()
             || $this->payrollRunAdjustments()->exists()
+            || $this->performanceReviews()->where('status', '!=', PerformanceReview::STATUS_NOT_STARTED)->exists()
             || $this->hasNonZeroLeaveEntry();
     }
 

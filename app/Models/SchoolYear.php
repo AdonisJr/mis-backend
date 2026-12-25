@@ -102,6 +102,12 @@ class SchoolYear extends Model
         return $this->hasMany(Assessment::class);
     }
 
+    /** @return HasMany<ReviewCycle, $this> */
+    public function reviewCycles(): HasMany
+    {
+        return $this->hasMany(ReviewCycle::class);
+    }
+
     public function containsDate(string $date): bool
     {
         // Y-m-d strings compare correctly, and both bounds are inclusive
