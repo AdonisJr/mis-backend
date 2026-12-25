@@ -104,6 +104,10 @@ class PayrollEntryBuilder
                 [PostingMapping::PURPOSE_EMPLOYER_CONTRIBUTIONS_EXPENSE, $amount],
                 [PostingMapping::PURPOSE_CONTRIBUTIONS_PAYABLE, $amount->negated()],
             ],
+            PayrollRunItem::KIND_EMPLOYER_COST => [
+                [PostingMapping::PURPOSE_EMPLOYER_CONTRIBUTIONS_EXPENSE, $amount],
+                [$accountKey, $amount->negated()],
+            ],
             PayrollRunItem::KIND_TAX => [[PostingMapping::PURPOSE_WITHHOLDING_TAX_PAYABLE, $amount->negated()]],
         };
     }

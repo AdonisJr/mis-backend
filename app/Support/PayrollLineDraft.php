@@ -219,7 +219,7 @@ class PayrollLineDraft
             'deductions' => $deductions,
             'deferred' => $deferred,
             'net_pay' => $gross->minus($shares)->minus($tax)->minus($deductions),
-            'employer_shares' => $this->sumAmounts([PayrollRunItem::KIND_EMPLOYER_SHARE]),
+            'employer_shares' => $this->sumAmounts([PayrollRunItem::KIND_EMPLOYER_SHARE, PayrollRunItem::KIND_EMPLOYER_COST]),
         ];
 
         return array_map(fn (BigDecimal $total) => AssessmentCalculator::formatMoney($total), $totals);

@@ -22,10 +22,12 @@ class PayrollRunItem extends Model
 
     public const KIND_EMPLOYER_SHARE = 'employer_share';
 
+    public const KIND_EMPLOYER_COST = 'employer_cost';
+
     public const KIND_TAX = 'tax';
 
     // register columns follow this order
-    public const KINDS = [self::KIND_EARNING, self::KIND_ATTENDANCE, self::KIND_DEDUCTION, self::KIND_EMPLOYEE_SHARE, self::KIND_EMPLOYER_SHARE, self::KIND_TAX];
+    public const KINDS = [self::KIND_EARNING, self::KIND_ATTENDANCE, self::KIND_DEDUCTION, self::KIND_EMPLOYEE_SHARE, self::KIND_EMPLOYER_SHARE, self::KIND_EMPLOYER_COST, self::KIND_TAX];
 
     public const SOURCE_COMPUTED = 'computed';
 
@@ -40,6 +42,8 @@ class PayrollRunItem extends Model
     public const SOURCE_DEFERRED = 'deferred';
 
     public const SOURCE_STATUTORY = 'statutory';
+
+    public const SOURCE_BENEFIT = 'benefit';
 
     public const UNIT_DAY = 'day';
 
@@ -56,7 +60,7 @@ class PayrollRunItem extends Model
         'kind', 'source', 'code', 'name', 'pay_item_type_id', 'account_id', 'taxable',
         'is_thirteenth_month_basic', 'is_sss_base', 'is_philhealth_base', 'is_pagibig_base',
         'quantity', 'unit', 'rate', 'amount', 'deferred_amount',
-        'employee_recurring_item_id', 'employee_loan_id', 'statutory_table_version_id', 'remarks',
+        'employee_recurring_item_id', 'employee_loan_id', 'statutory_table_version_id', 'benefit_enrollment_id', 'remarks',
     ];
 
     /**
@@ -108,5 +112,11 @@ class PayrollRunItem extends Model
     public function loan(): BelongsTo
     {
         return $this->belongsTo(EmployeeLoan::class, 'employee_loan_id');
+    }
+
+    /** @return BelongsTo<BenefitEnrollment, $this> */
+    public function benefitEnrollment(): BelongsTo
+    {
+        return $this->belongsTo(BenefitEnrollment::class);
     }
 }

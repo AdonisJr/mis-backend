@@ -468,9 +468,9 @@ Route::prefix('mis')->group(function () {
         Route::get('/pay-periods/{id}/timekeeping-summary', [TimekeepingSummaryController::class, 'showSummary'])->whereNumber('id');
     });
 
-    // each HR route file keeps this one within the file-size limit: leave; payroll (the approve route adds admin-only inside); year-end payroll; HR login creation and change-request review; recruitment and onboarding; performance reviews
+    // each HR route file keeps this one within the file-size limit: leave; payroll (the approve route adds admin-only inside); year-end payroll; HR login creation and change-request review; recruitment and onboarding; performance reviews; benefits
     Route::prefix('hr')->middleware(['auth:sanctum', 'role:'.implode(',', Role::HR_ROLES), 'password.changed'])->group(function () {
-        foreach (['hr-leave', 'hr-payroll', 'hr-year-end', 'hr-self-service', 'hr-recruitment', 'hr-performance'] as $routeFile) {
+        foreach (['hr-leave', 'hr-payroll', 'hr-year-end', 'hr-self-service', 'hr-recruitment', 'hr-performance', 'hr-benefits'] as $routeFile) {
             require base_path('routes/'.$routeFile.'.php');
         }
     });

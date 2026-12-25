@@ -9,6 +9,7 @@ use App\Http\Requests\StoreHrEmployeeRequest;
 use App\Http\Requests\UpdateHrEmployeeRequest;
 use App\Http\Resources\HrEmployeeResource;
 use App\Http\Resources\HrEmployeeRowResource;
+use App\Models\BenefitEnrollment;
 use App\Models\Employee;
 use App\Models\EmployeeAuditLog;
 use App\Support\EmployeeAuditTrail;
@@ -177,8 +178,48 @@ class HrEmployeeController extends Controller
         $changedNames = array_keys($employee->getDirty());
         $employee->save();
         (new EmployeeAuditTrail($request, $employee))->record(EmployeeAuditLog::ACTION_UPDATE, $changedNames);
+        $this->endBenefitEnrollments($request, $employee);
 
         return $employee;
+    }
+
+    private function endBenefitEnrollments(Request $request, Employee $employee): void
+    {
+        $separationDate = $employee->separation_date->toDateString();
+        $enrollments = $employee->benefitEnrollments()
+            ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>', $separationDate))
+            ->lockForUpdate()
+            ->get();
+
+        if ($enrollments->isEmpty()) {
+            return;
+        }
+
+        $enrollments->each(fn (BenefitEnrollment $enrollment) => $this->closeEnrollment($enrollment, $separationDate));
+        (new EmployeeAuditTrail($request, $employee))->record(EmployeeAuditLog::ACTION_UPDATE, BenefitEnrollment::ENDED_AUDIT_FIELDS);
+    }
+
+    // one that never started and was never charged is removed; any other keeps what approved runs charged, so nothing blocks a separation
+    private function closeEnrollment(BenefitEnrollment $enrollment, string $separationDate): void
+    {
+        $effectiveDate = $enrollment->effective_date->toDateString();
+        $lockedThrough = $enrollment->findLockedThrough();
+
+        if ($lockedThrough === null && $effectiveDate > $separationDate) {
+            $enrollment->delete();
+
+            return;
+        }
+
+        $endDate = max($effectiveDate, $separationDate, (string) $lockedThrough);
+        $currentEndDate = $enrollment->end_date?->toDateString();
+
+        // separation only ever shortens an enrollment, never moves an earlier end date later
+        if ($currentEndDate !== null && $currentEndDate < $endDate) {
+            $endDate = $currentEndDate;
+        }
+
+        $enrollment->forceFill(['status' => BenefitEnrollment::STATUS_ENDED, 'end_date' => $endDate])->save();
     }
 
     private function rejectLinkedUser(?int $userId): void

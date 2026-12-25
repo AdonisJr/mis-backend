@@ -1,0 +1,97 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    private const COMPARED_COLUMNS = ['kind', 'code', 'name', 'taxable', 'is_thirteenth_month_basic', 'is_sss_base', 'is_philhealth_base', 'is_pagibig_base', 'is_system'];
+
+    private const BOOLEAN_COLUMNS = ['is_thirteenth_month_basic', 'is_sss_base', 'is_philhealth_base', 'is_pagibig_base', 'is_system'];
+
+    // literal values: this migration must insert and compare the same rows even if the PayItemType constants change later
+    private const SEED_ROWS = [
+        ['kind' => 'deduction', 'code' => 'BENEFIT_PREMIUM', 'name' => 'Benefit premium', 'taxable' => 'no', 'flags' => [false, false, false, false], 'account_code' => '2140', 'is_system' => true],
+    ];
+
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        $accountIds = DB::table('accounts')->pluck('id', 'code')->all();
+        $takenCodes = DB::table('pay_item_types')->pluck('code')->all();
+        $takenNames = DB::table('pay_item_types')->pluck('name')->map(fn (string $name) => mb_strtolower($name))->all();
+        $insertedAt = now();
+
+        foreach (self::SEED_ROWS as $seedRow) {
+            $isTaken = in_array($seedRow['code'], $takenCodes, true) || in_array(mb_strtolower($seedRow['name']), $takenNames, true);
+
+            if ($isTaken || ! isset($accountIds[$seedRow['account_code']])) {
+                continue;
+            }
+
+            DB::table('pay_item_types')->insert([...$this->buildColumns($seedRow), 'account_id' => $accountIds[$seedRow['account_code']], 'created_at' => $insertedAt, 'updated_at' => $insertedAt]);
+        }
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        foreach (self::SEED_ROWS as $seedRow) {
+            $this->deleteUntouchedSeedRow($seedRow);
+        }
+    }
+
+    private function deleteUntouchedSeedRow(array $seedRow): void
+    {
+        $storedRow = DB::table('pay_item_types')->where('code', $seedRow['code'])->first();
+
+        if ($storedRow === null || $this->isReferenced($storedRow->id) || ! $this->isRowUntouched($storedRow, $seedRow)) {
+            return;
+        }
+
+        DB::table('pay_item_types')->where('id', $storedRow->id)->delete();
+    }
+
+    private function isRowUntouched(object $storedRow, array $seedRow): bool
+    {
+        $accountCode = DB::table('accounts')->where('id', $storedRow->account_id)->value('code');
+        $storedValues = array_map(fn (string $column) => in_array($column, self::BOOLEAN_COLUMNS, true) ? (bool) $storedRow->{$column} : $storedRow->{$column}, self::COMPARED_COLUMNS);
+        $seedValues = array_values(array_intersect_key($this->buildColumns($seedRow), array_flip(self::COMPARED_COLUMNS)));
+
+        // compared in PHP on cast values: a case-insensitive collation would hide a case-only rename in SQL
+        return $accountCode === $seedRow['account_code'] && $storedValues === $seedValues;
+    }
+
+    private function isReferenced(int $typeId): bool
+    {
+        foreach (['employee_recurring_items', 'employee_loans', 'payroll_run_items', 'payroll_run_adjustments'] as $referencingTable) {
+            if (Schema::hasTable($referencingTable) && DB::table($referencingTable)->where('pay_item_type_id', $typeId)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function buildColumns(array $seedRow): array
+    {
+        [$isThirteenthMonthBasic, $isSssBase, $isPhilhealthBase, $isPagibigBase] = $seedRow['flags'];
+
+        return [
+            'kind' => $seedRow['kind'],
+            'code' => $seedRow['code'],
+            'name' => $seedRow['name'],
+            'taxable' => $seedRow['taxable'],
+            'is_thirteenth_month_basic' => $isThirteenthMonthBasic,
+            'is_sss_base' => $isSssBase,
+            'is_philhealth_base' => $isPhilhealthBase,
+            'is_pagibig_base' => $isPagibigBase,
+            'is_system' => $seedRow['is_system'],
+        ];
+    }
+};
