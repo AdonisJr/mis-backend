@@ -27,6 +27,8 @@ class SchoolYearController extends Controller
 
     public const CURRICULUM_DELETE_MESSAGE = 'The school year has curriculum entries and cannot be deleted.';
 
+    public const REVIEW_CYCLES_DELETE_MESSAGE = 'The school year has review cycles and cannot be deleted.';
+
     private const TRANSACTION_ATTEMPTS = 3;
 
     public function listSchoolYears(): JsonResponse
@@ -96,6 +98,12 @@ class SchoolYearController extends Controller
 
         if ($hasBlockingCurriculum) {
             return response()->json(['message' => self::CURRICULUM_DELETE_MESSAGE], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $hasBlockingReviewCycles = ! $schoolYear->is_active && $schoolYear->reviewCycles()->exists();
+
+        if ($hasBlockingReviewCycles) {
+            return response()->json(['message' => self::REVIEW_CYCLES_DELETE_MESSAGE], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $deletedCount = SchoolYear::whereKey($id)->where('is_active', false)->delete();

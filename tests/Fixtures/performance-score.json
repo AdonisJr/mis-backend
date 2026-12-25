@@ -1,0 +1,26 @@
+{
+  "_twin": "Parity fixture shared with mis-frontend src/utils/performance-score.json. Change both in one ticket.",
+  "scale_labels": ["Poor", "Fair", "Satisfactory", "Very satisfactory", "Outstanding"],
+  "band_floors": ["1.50", "2.50", "3.50", "4.50"],
+  "score_cases": [
+    { "name": "equal weights", "criteria": [{ "weight": "25.00", "score": 4 }, { "weight": "25.00", "score": 4 }, { "weight": "25.00", "score": 3 }, { "weight": "25.00", "score": 4 }], "overall_score": "3.75", "rating_label": "Very satisfactory" },
+    { "name": "thirds", "criteria": [{ "weight": "33.33", "score": 5 }, { "weight": "33.33", "score": 4 }, { "weight": "33.34", "score": 4 }], "overall_score": "4.33", "rating_label": "Very satisfactory" },
+    { "name": "half-up", "criteria": [{ "weight": "11.50", "score": 1 }, { "weight": "88.50", "score": 2 }], "overall_score": "1.89", "rating_label": "Fair" },
+    { "name": "band floor", "criteria": [{ "weight": "50.00", "score": 4 }, { "weight": "50.00", "score": 5 }], "overall_score": "4.50", "rating_label": "Outstanding" },
+    { "name": "below band floor", "criteria": [{ "weight": "51.00", "score": 4 }, { "weight": "49.00", "score": 5 }], "overall_score": "4.49", "rating_label": "Very satisfactory" },
+    { "name": "all top", "criteria": [{ "weight": "100.00", "score": 5 }], "overall_score": "5.00", "rating_label": "Outstanding" },
+    { "name": "all bottom", "criteria": [{ "weight": "100.00", "score": 1 }], "overall_score": "1.00", "rating_label": "Poor" }
+  ],
+  "band_cases": [
+    { "overall_score": "1.00", "rating_label": "Poor" },
+    { "overall_score": "1.49", "rating_label": "Poor" },
+    { "overall_score": "1.50", "rating_label": "Fair" },
+    { "overall_score": "2.49", "rating_label": "Fair" },
+    { "overall_score": "2.50", "rating_label": "Satisfactory" },
+    { "overall_score": "3.49", "rating_label": "Satisfactory" },
+    { "overall_score": "3.50", "rating_label": "Very satisfactory" },
+    { "overall_score": "4.49", "rating_label": "Very satisfactory" },
+    { "overall_score": "4.50", "rating_label": "Outstanding" },
+    { "overall_score": "5.00", "rating_label": "Outstanding" }
+  ]
+}

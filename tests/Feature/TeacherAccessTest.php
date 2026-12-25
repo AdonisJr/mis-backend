@@ -76,6 +76,17 @@ class TeacherAccessTest extends TestCase
         'GET api/mis/me/profile',
         'GET api/mis/me/time-corrections',
         'POST api/mis/me/time-corrections',
+        'GET api/mis/me/reviews',
+        'GET api/mis/me/reviews/{id}',
+        'PUT api/mis/me/reviews/{id}/acknowledge',
+        'GET api/mis/me/review-queue',
+        'GET api/mis/me/review-queue/{id}',
+        'PUT api/mis/me/review-queue/{id}/scores',
+        'PUT api/mis/me/review-queue/{id}/goals',
+        'PUT api/mis/me/review-queue/{id}/submit',
+        'POST api/mis/me/review-queue/{id}/observations',
+        'PUT api/mis/me/review-queue/observations/{id}',
+        'DELETE api/mis/me/review-queue/observations/{id}',
     ];
 
     private const PLACEHOLDERS = ['{id}', '{quarter}', '{activityId}', '{parentId}', '{typeId}'];
@@ -83,7 +94,7 @@ class TeacherAccessTest extends TestCase
     private const NOTIFICATION_ID = '00000000-0000-4000-8000-000000000001';
 
     // every api/mis route except the session ones and the teacher reads; a new route that teacher can reach fails the 403 loop first
-    private const CHECKED_ROUTE_COUNT = 443;
+    private const CHECKED_ROUTE_COUNT = 470;
 
     protected function setUp(): void
     {
